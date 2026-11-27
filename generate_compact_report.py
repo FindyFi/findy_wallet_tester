@@ -606,7 +606,7 @@ def parse_test_id(test_id: str):
 # Tokens not listed here are title-cased ("hovi_issuer" -> "Hovi Issuer").
 DISPLAY_OVERRIDES = {"waltid": "walt.id", "eudiplo": "EUDIPLO", "eudi": "EUDI", "lpid": "LPID",
                      "pid": "PID", "mdoc": "mDoc", "mdl": "mDL", "sdjwt": "SD-JWT", "ips": "IPS",
-                     "igrant": "iGrant"}
+                     "igrant": "iGrant", "av": "AV", "openbadge": "Open Badge"}
 
 
 def display_name(name: str) -> str:
