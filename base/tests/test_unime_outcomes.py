@@ -291,9 +291,11 @@ def test_the_connection_request_is_accepted_and_the_flow_goes_on_to_share(monkey
     screen.then = {"Accept connection": REQUEST, "Share credentials": HOME}
     _verify(screen)
     assert screen.tapped == ["Accept connection", "Share credentials"]
-    steps = progress.snapshot()["steps"]
-    assert "start: answered connection-request (1)" in steps
-    assert any("shared for" in s for s in steps)
+    assert progress.snapshot()["steps"] == [
+        "start: answered connection-request (1)",
+        "present: unime showed the screen it was waited for",
+        "present: unime shared for 'pension_verification', no error within 2s",
+    ]
 
 
 def test_a_connection_request_that_comes_back_is_not_accepted_forever(monkeypatch):
@@ -302,6 +304,10 @@ def test_a_connection_request_that_comes_back_is_not_accepted_forever(monkeypatc
     err = _raised(_verify, screen)
     assert screen.tapped == ["Accept connection"] * 2
     assert err.category == outcome.PROMPT_LOOP
+    assert str(err) == (
+        "[prompt_loop] [verification_flow] unime kept re-showing connection-request for "
+        "'pension_verification' instead of progressing to an information request. Every prompt "
+        "was answered and a fresh one appeared immediately")
 
 
 def test_the_connection_request_is_never_rejected_by_the_flow(monkeypatch):
@@ -318,9 +324,11 @@ def test_the_issuers_connection_request_is_accepted_and_the_flow_goes_on_to_the_
     screen.then = {"Accept connection": OFFER, "Accept credentials": HOME}
     _issue(screen)
     assert screen.tapped == ["Accept connection", "Accept credentials"]
-    steps = progress.snapshot()["steps"]
-    assert "start: answered connection-request (1)" in steps
-    assert any("accepted the offer for" in s for s in steps)
+    assert progress.snapshot()["steps"] == [
+        "start: answered connection-request (1)",
+        "present: unime showed the screen it was waited for",
+        "present: unime accepted the offer for 'credential_issuance', no error within 2s",
+    ]
 
 
 def test_an_issuers_connection_request_that_comes_back_is_not_accepted_forever(monkeypatch):
@@ -329,3 +337,7 @@ def test_an_issuers_connection_request_that_comes_back_is_not_accepted_forever(m
     err = _raised(_issue, screen)
     assert screen.tapped == ["Accept connection"] * 2
     assert err.category == outcome.PROMPT_LOOP
+    assert str(err) == (
+        "[prompt_loop] [credential_flow] unime kept re-showing connection-request for "
+        "'credential_issuance' instead of progressing to a credential offer. Every prompt was "
+        "answered and a fresh one appeared immediately")
