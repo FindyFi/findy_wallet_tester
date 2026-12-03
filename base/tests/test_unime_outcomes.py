@@ -58,6 +58,15 @@ TOAST_QR = _screen(*HOME_TEXTS, HEADING, QR_CAUSE)
 OLD_ERROR = _screen(*HOME_TEXTS, OLD_HEADING, OLD_MESSAGE)
 CONNECTION = _screen("Connection Request", "https://procivis.staging.findy.fi",
                      "Unverified Domain", "New connection", "Accept connection", "Reject")
+# The same screen before a credential offer, as hovi's issuer gets it. Other issuers show
+# "Untrusted Domain" and no "Identity not verified" card; the title and the buttons are the same.
+ISSUER_CONNECTION = _screen(
+    "Connection Request", "Kela", "core-agent.hovi.id", "Unverified Domain",
+    "Identity not verified",
+    "UniMe can’t find this issuer’s DID document. Its credential is checked, and the connection "
+    "is linked to the DID that signed it.",
+    "New connection", "Only accept new connections that you recognize and trust",
+    "Accept connection", "Reject")
 REQUEST = _screen("Verification Request", "Share credentials", "Reject")
 OFFER = _screen("Credential Offer", "Accept credentials", "Reject")
 
@@ -300,3 +309,22 @@ def test_the_connection_request_is_never_rejected_by_the_flow(monkeypatch):
     screen.then = {"Accept connection": REQUEST, "Share credentials": HOME}
     _verify(screen)
     assert "Reject" not in screen.tapped
+
+
+def test_the_issuers_connection_request_is_accepted_and_the_flow_goes_on_to_the_offer(monkeypatch):
+    _no_grace(monkeypatch)
+    screen = Screen(ISSUER_CONNECTION)
+    screen.then = {"Accept connection": OFFER, "Accept credentials": HOME}
+    _issue(screen)
+    assert screen.tapped == ["Accept connection", "Accept credentials"]
+    steps = progress.snapshot()["steps"]
+    assert "start: answered connection-request (1)" in steps
+    assert any("accepted the offer for" in s for s in steps)
+
+
+def test_an_issuers_connection_request_that_comes_back_is_not_accepted_forever(monkeypatch):
+    _no_grace(monkeypatch)
+    screen = Screen(ISSUER_CONNECTION)                # tapping changes nothing
+    err = _raised(_issue, screen)
+    assert screen.tapped == ["Accept connection"] * 2
+    assert err.category == outcome.PROMPT_LOOP

@@ -7,7 +7,9 @@ from base import deeplink, interstitials, outcome
 from base.flow_context import FlowContext
 from providers.base import DeeplinkProvider
 from wallets.unime.flows import _failures as failures
+from wallets.unime.pages import connection_request_page as connection_screen
 from wallets.unime.pages import pin_page as pin_screen
+from wallets.unime.pages.connection_request_page import ConnectionRequestPage
 from wallets.unime.pages.credential_offer_page import CredentialOfferPage
 from wallets.unime.pages.credential_offer_page import on_screen as _offer_on_screen
 from wallets.unime.pages.pin_page import PinPage
@@ -17,8 +19,16 @@ logger = logging.getLogger(__name__)
 
 # unime asks for its password after the deeplink, but not always and not at a fixed moment, so it
 # is serviced on every poll pass rather than probed once. The permission dialog is the same story.
+# unime shows its "Connection Request" screen before every credential offer, even from an issuer it
+# has connected to before. Accepting it is the flow's step, not a verdict on the wallet; the offer
+# this test is about comes after it.
 _INTERSTITIALS = (
     interstitials.permission_dialog(),
+    interstitials.screen_action(
+        "connection-request", connection_screen.on_screen,
+        lambda driver, ctx: ConnectionRequestPage(driver, **ctx.page_args).accept(),
+        max_fires=2,
+    ),
     interstitials.screen_action(
         "app-password", pin_screen.on_screen,
         lambda driver, ctx: PinPage(driver, **ctx.page_args).enter_pin(ctx.pin),
@@ -31,8 +41,7 @@ def run(driver, provider: DeeplinkProvider, credential_name: str, app_package: s
     """Open a credential offer deeplink and accept it in the unime wallet.
 
     unime is deliberately *not* backgrounded first: unlike heidi and hovi it processes the intent
-    with the app in the foreground. The HOME press was commented out here for months with the
-    keycode left behind as dead code; it is now simply absent.
+    with the app in the foreground.
     """
     ctx = FlowContext(
         flow="credential_flow", wallet=SCREENS.name, what=credential_name,
