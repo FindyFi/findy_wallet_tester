@@ -1,6 +1,6 @@
 """UniMe's "Credential Information" screen — claims, and the menu that deletes.
 
-Captured live 2026-09-03. Reached by tapping a credential card on home; no authentication is
+Reached by tapping a credential card on home; no authentication is
 required, unlike toppan, which gates the same screen behind a device-auth prompt.
 
     Home -> card -> Credential Information -> "Open credential menu" (kebab, top right) ->

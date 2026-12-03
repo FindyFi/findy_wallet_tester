@@ -2,12 +2,13 @@
 
 Two layers, neither touching a device:
 
-- the **page probes** run for real against screens copied from reports/2026-11-20_14-40-17/unime
-  (unime 0.19.1), through a driver that evaluates the page modules' XPath with ElementTree;
+- the **page probes** run for real against screens copied from unime's own XML dumps, through a
+  driver that evaluates the page modules' XPath with ElementTree;
 - the **flows** run for real against a `Phone` whose screen changes when something is tapped.
 
 unime renders its refusals as a toast over the home screen, so the cases that matter are the ones
-where home is in the tree at the same moment: that is what used to publish `dismissed`.
+where home is in the tree at the same moment: a check that looks at home first publishes them as
+`dismissed`.
 """
 import re
 import time
@@ -266,10 +267,10 @@ def test_a_bare_home_screen_is_still_dismissed(monkeypatch):
 
 
 def test_a_toast_that_arrives_just_after_home_is_still_the_refusal():
-    """Insurance for the 5s home grace. On 2026-11-20 the three bare-home attempts were cold starts
-    where unime dropped the link (no UserError in logcat), so `dismissed` was right for them; in
-    every other attempt the refusal was logged 0.6-1.5s after delivery. A slower toast is not
-    known to happen, but costs nothing to allow for."""
+    """Insurance for the 5s home grace. A bare home after delivery is a cold start where unime
+    dropped the link (no UserError in logcat), so `dismissed` is right for it; a refusal is
+    normally logged 0.6-1.5s after delivery. A slower toast is not known to happen, but costs
+    nothing to allow for."""
     screen = Screen(HOME)
     start = time.time()
 
