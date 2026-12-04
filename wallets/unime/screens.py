@@ -11,9 +11,9 @@ SCREENS = Screens(
 
     # Not mapped, so left UNKNOWN rather than claimed absent: a failure message then says they are
     # unmapped instead of implying they were checked and found clean.
-    #   processing, success — after an accept unime shows a result sheet whose title
-    #                         (resource-id "interaction-result-title") reads "Requesting from …",
-    #                         "All done!" or an error; nothing here reads that sheet yet
+    #   processing, success — unime's progress and success come on the result sheet it shows
+    #                         after an accept; credential_flow reads that sheet itself
+    #                         (pages/result_sheet.py), after this wait loop is done
     #   no_match            — unime has not been seen with a verification request it cannot answer
 
     # unime's error toast sits on top of home, so home is visible at the same moment. The loop

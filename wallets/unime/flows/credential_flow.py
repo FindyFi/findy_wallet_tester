@@ -1,13 +1,16 @@
 import logging
 import time
 
-from selenium.common.exceptions import WebDriverException
+from selenium.common.exceptions import (
+    StaleElementReferenceException, TimeoutException, WebDriverException)
+from selenium.webdriver.support.ui import WebDriverWait
 
-from base import deeplink, interstitials, outcome
+from base import deeplink, interstitials, outcome, progress
 from base.flow_context import FlowContext
 from providers.base import DeeplinkProvider
 from wallets.unime.flows import _failures as failures
 from wallets.unime.pages import connection_request_page as connection_screen
+from wallets.unime.pages import error_page, result_sheet
 from wallets.unime.pages import pin_page as pin_screen
 from wallets.unime.pages.connection_request_page import ConnectionRequestPage
 from wallets.unime.pages.credential_offer_page import CredentialOfferPage
@@ -34,6 +37,24 @@ _INTERSTITIALS = (
         lambda driver, ctx: PinPage(driver, **ctx.page_args).enter_pin(ctx.pin),
     ),
 )
+
+_TOAST = "toast"
+
+
+def _after_accept(driver, timeout: float) -> str:
+    """What unime says about the accepted offer: its result sheet's verdict, `_TOAST` for its
+    error toast, or "" when it says neither within `timeout`."""
+    def said(d):
+        if error_page.present(d, 0):
+            return _TOAST
+        return result_sheet.verdict(d)
+
+    try:
+        # The title changes in place and "All done!" closes itself, so a line read can go stale.
+        return WebDriverWait(driver, timeout, poll_frequency=0.5,
+                             ignored_exceptions=(StaleElementReferenceException,)).until(said)
+    except TimeoutException:
+        return ""
 
 
 def run(driver, provider: DeeplinkProvider, credential_name: str, app_package: str,
@@ -72,5 +93,15 @@ def run(driver, provider: DeeplinkProvider, credential_name: str, app_package: s
 
     logger.info("[credential_flow] Credential offer screen — accepting")
     CredentialOfferPage(driver, **page_args).accept()
-    outcome.raise_if_rejected(driver, SCREENS, ctx, action="accepted the offer for")
+    action = "accepted the offer for"
+    said = _after_accept(driver, timeout=t)
+    if said == result_sheet.REFUSED:
+        failures.raise_refused_result(driver, SCREENS, ctx, action=action)
+    if said == result_sheet.STORED:
+        progress.reached(progress.ACCEPT, f"{SCREENS.name} {action} '{credential_name}' and said "
+                                          f"\"{result_sheet.DONE}\"")
+    else:
+        # The toast, or no word at all: the shared check quotes the one, records the other as a
+        # step, and the count decides.
+        outcome.raise_if_rejected(driver, SCREENS, ctx, action=action)
     logger.info(f"[credential_flow] Credential '{credential_name}' accepted")

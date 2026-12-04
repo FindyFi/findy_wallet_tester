@@ -21,7 +21,7 @@ from base.utils import wait_present
 # its wording varies with the cause and the counterparty.
 #
 # Not recognised here: a refusal after the offer is accepted. unime shows that on its result sheet
-# ("Couldn't add the credential", "<Issuer> didn't issue this"), not as this toast.
+# ("Couldn't add the credential", "<Issuer> didn't issue this"), which result_sheet.py reads.
 HEADING = "Couldn't open this request"
 _HEADING = f'//*[@text="{HEADING}"]'
 _CAUSE = f'{_HEADING}/following-sibling::android.widget.TextView[1]'
