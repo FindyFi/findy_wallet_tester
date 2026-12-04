@@ -1,6 +1,6 @@
 """unime's verdicts that the shared outcome code cannot reach on its own."""
 from base import outcome
-from wallets.unime.pages import error_page
+from wallets.unime.pages import error_page, result_sheet
 
 
 def raise_for(state, driver, screens, ctx, *, expected, timeout, interstitials=()):
@@ -14,6 +14,20 @@ def raise_for(state, driver, screens, ctx, *, expected, timeout, interstitials=(
                 and "[no_retry]" not in str(exc):
             raise outcome.FlowFailure(outcome.REJECTED, f"{_body(exc)} [no_retry]") from None
         raise
+
+
+def raise_refused_result(driver, screens, ctx, *, action):
+    """unime took the step, then its result sheet refused the outcome. Quotes the whole sheet.
+
+    `[no_retry]` only for an error code every attempt gets again (`result_sheet.KEEPS_NO_RETRY`).
+    """
+    said = result_sheet.message(driver)
+    quoted = f": \"{said}\"" if said else ""
+    tag = " [no_retry]" if result_sheet.code(driver) in result_sheet.KEEPS_NO_RETRY else ""
+    raise outcome.FlowFailure(outcome.REJECTED, (
+        f"[{ctx.flow}] {screens.name} {action} '{ctx.what}' and then failed{quoted}. The step "
+        f"completed but the wallet rejected the result{tag}"
+    ))
 
 
 def _body(exc) -> str:

@@ -17,11 +17,10 @@ from wallets.unime.screens import SCREENS
 
 logger = logging.getLogger(__name__)
 
-# A verifier unime has not connected to gets a "Connection Request" screen first, which waits for a
-# tap (procivis's verifier, 2026-11-20). Accepting is the flow's step, not a verdict on the wallet:
-# the information request this test is about comes after it. Each answer is recorded in the trail.
-# credential_flow has no such entry: no issuer got past unime's InvalidResponse, so nothing showed
-# this screen there. If one does, the same trust screen may appear and needs adding there too.
+# unime shows its "Connection Request" screen before the information request, and it waits for a
+# tap. Accepting is the flow's step, not a verdict on the wallet: the information request this test
+# is about comes after it. Each answer is recorded in the trail. credential_flow handles the same
+# screen before credential offers.
 _INTERSTITIALS = (
     interstitials.permission_dialog(),
     interstitials.screen_action(

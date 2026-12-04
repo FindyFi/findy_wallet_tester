@@ -2,12 +2,13 @@
 
 Two layers, neither touching a device:
 
-- the **page probes** run for real against screens copied from reports/2026-11-20_14-40-17/unime
-  (unime 0.19.1), through a driver that evaluates the page modules' XPath with ElementTree;
+- the **page probes** run for real against screens copied from unime's own XML dumps, through a
+  driver that evaluates the page modules' XPath with ElementTree;
 - the **flows** run for real against a `Phone` whose screen changes when something is tapped.
 
 unime renders its refusals as a toast over the home screen, so the cases that matter are the ones
-where home is in the tree at the same moment: that is what used to publish `dismissed`.
+where home is in the tree at the same moment: a check that looks at home first publishes them as
+`dismissed`.
 """
 import re
 import time
@@ -17,13 +18,15 @@ from types import SimpleNamespace
 
 import pytest
 from appium.webdriver.common.appiumby import AppiumBy
-from selenium.common.exceptions import NoSuchElementException
+from selenium.common.exceptions import NoSuchElementException, StaleElementReferenceException
 
+import generate_compact_report as report
 from base import deeplink, interstitials, outcome, progress
+from wallets.unime.flows import _failures as failures
 from wallets.unime.flows import credential_flow as cf, verification_flow as vf
 from wallets.unime.pages import (
     connection_request_page, credential_offer_page, error_page, home_page, pin_page,
-    verification_request_page)
+    result_sheet, verification_request_page)
 from wallets.unime.screens import SCREENS
 
 PACKAGE = "com.impierce.identity_wallet"
@@ -58,8 +61,66 @@ TOAST_QR = _screen(*HOME_TEXTS, HEADING, QR_CAUSE)
 OLD_ERROR = _screen(*HOME_TEXTS, OLD_HEADING, OLD_MESSAGE)
 CONNECTION = _screen("Connection Request", "https://procivis.staging.findy.fi",
                      "Unverified Domain", "New connection", "Accept connection", "Reject")
+# The same screen before a credential offer, as hovi's issuer gets it. Other issuers show
+# "Untrusted Domain" and no "Identity not verified" card; the title and the buttons are the same.
+ISSUER_CONNECTION = _screen(
+    "Connection Request", "Kela", "core-agent.hovi.id", "Unverified Domain",
+    "Identity not verified",
+    "UniMe can’t find this issuer’s DID document. Its credential is checked, and the connection "
+    "is linked to the DID that signed it.",
+    "New connection", "Only accept new connections that you recognize and trust",
+    "Accept connection", "Reject")
 REQUEST = _screen("Verification Request", "Share credentials", "Reject")
 OFFER = _screen("Credential Offer", "Accept credentials", "Reject")
+
+
+def _sheet(title, *lines, buttons=("Close",)):
+    """unime's result sheet over home, laid out as in its dumps: two decorative Views, the title,
+    then every line and button as the title's siblings, with an icon after the first line."""
+    body, rest = lines[0], lines[1:]
+    tv = "".join(_tv(t) for t in rest)
+    bt = "".join(f'<android.widget.Button text="{b}" package="{PACKAGE}"/>' for b in buttons)
+    return _screen(*HOME_TEXTS, extra=(
+        f'<android.app.AlertDialog package="{PACKAGE}">'
+        f'<android.view.View><android.widget.Button text="" package="{PACKAGE}"/></android.view.View>'
+        f'<android.view.View>{_tv("")}<android.widget.Image package="{PACKAGE}"/></android.view.View>'
+        f'<android.widget.TextView text="{title}" resource-id="interaction-result-title" '
+        f'package="{PACKAGE}"/>{_tv(body)}<android.widget.Image package="{PACKAGE}"/>{tv}{bt}'
+        f'</android.app.AlertDialog>'))
+
+
+# The sheet's copy, as unime 0.21.0 words each refusal and the success.
+DPOP_SHEET = _sheet(
+    "Kela didn't issue this",
+    "Kela couldn't accept the request. Try again, or contact them if this keeps happening.",
+    "Request sent to Kela", "Refused by Kela", "Error code", "invalid_dpop_proof",
+    "Missing required DPoP proof", "HTTP 400", buttons=("Close", "Copy error details"))
+DPOP_SAID = ("Kela didn't issue this. Error code: invalid_dpop_proof, Missing required DPoP "
+             "proof, HTTP 400. Kela couldn't accept the request. Try again, or contact them if "
+             "this keeps happening. Request sent to Kela; Refused by Kela.")
+UNTRUSTED_SHEET = _sheet(
+    "Couldn't add the credential",
+    "UniMe couldn't verify who Kela is, so it stopped to keep your data safe.",
+    "Couldn't send request to Kela", "Issued by Kela", "Error code", "untrusted", "No response")
+UNTRUSTED_SAID = ("Couldn't add the credential. Error code: untrusted, No response. UniMe "
+                  "couldn't verify who Kela is, so it stopped to keep your data safe. Couldn't "
+                  "send request to Kela; Issued by Kela.")
+UNPARSED_SHEET = _sheet(
+    "Couldn't add the credential",
+    "UniMe got an answer from EUDI Wallet dev that it couldn't understand. Contact them if this "
+    "keeps happening.",
+    "Couldn't send request to EUDI Wallet dev", "Issued by EUDI Wallet dev", "Error code",
+    "invalid_response", "No response")
+UNPARSED_SAID = ("Couldn't add the credential. Error code: invalid_response, No response. UniMe "
+                 "got an answer from EUDI Wallet dev that it couldn't understand. Contact them if "
+                 "this keeps happening. Couldn't send request to EUDI Wallet dev; Issued by EUDI "
+                 "Wallet dev.")
+DONE_SHEET = _sheet(
+    "All done!", "Your new credential from Talao issuer is in your wallet.",
+    "Request sent to Talao issuer", "Issued by Talao issuer", "Closing automatically in 5 s",
+    buttons=("Done",))
+# unime's working sheet. Only its title is known; it gives way within seconds.
+WORKING_SHEET = _sheet("Requesting from Kela", "Kela", buttons=())
 
 
 class _Node:
@@ -80,9 +141,10 @@ class _Node:
 
 
 class Screen:
-    """One screen as a driver. Understands exactly the XPath shapes unime's pages use — a text
-    equality, starts-with, a union of those, and one following-sibling step — and fails on any
-    other, so a locator written in a shape this cannot read fails here, not by matching nothing."""
+    """One screen as a driver. Understands exactly the XPath shapes unime's pages use — a text or
+    resource-id equality, starts-with, a union of those, and a step to the next or to every
+    following TextView sibling — and fails on any other, so a locator written in a shape this
+    cannot read fails here, not by matching nothing."""
     current_package = PACKAGE
     capabilities: dict = {}
 
@@ -102,21 +164,20 @@ class Screen:
             self._load(self.then[label])
 
     def _one(self, expr):
-        m = re.fullmatch(r'//\*\[(@text="([^"]*)"|starts-with\(@text,"([^"]*)"\))\]'
-                         r'(?:/following-sibling::android\.widget\.TextView\[1\])?', expr)
+        m = re.fullmatch(r'//\*\[(@(text|resource-id)="([^"]*)"|starts-with\(@text,"([^"]*)"\))\]'
+                         r'(/following-sibling::android\.widget\.TextView(\[1\])?)?', expr)
         assert m, f"unsupported XPath: {expr}"
-        exact, prefix = m.group(2), m.group(3)
+        attr, exact, prefix = m.group(2), m.group(3), m.group(4)
         hits = [n for n in self.root.iter()
-                if (n.get("text") == exact if exact is not None
+                if (n.get(attr) == exact if exact is not None
                     else n.get("text", "").startswith(prefix))]
-        if "following-sibling" not in expr:
+        if not m.group(5):
             return hits
         out = []
         for n in hits:
             sibs = list(self.parent[n])
-            after = sibs[sibs.index(n) + 1:]
-            nxt = [s for s in after if s.tag == "android.widget.TextView"][:1]
-            out.extend(nxt)
+            after = [s for s in sibs[sibs.index(n) + 1:] if s.tag == "android.widget.TextView"]
+            out.extend(after[:1] if m.group(6) else after)
         return out
 
     def find_elements(self, by, value):
@@ -139,14 +200,17 @@ def _fast_wait_present(driver, locator, timeout=2):
 
 @pytest.fixture(autouse=True)
 def fast_probes(monkeypatch):
-    """`wait_present` polls on the real clock; a fake screen answers at once instead."""
+    """`wait_present` polls on the real clock; a fake screen answers at once instead. Waits that
+    use WebDriverWait directly run on a virtual clock, so a timeout costs no real time."""
     for module in (error_page, connection_request_page, credential_offer_page, home_page,
                    pin_page, verification_request_page):
         monkeypatch.setattr(module, "wait_present", _fast_wait_present)
     monkeypatch.setattr(outcome, "detect_crash_or_anr", lambda *a, **k: None)
     monkeypatch.setattr(interstitials, "handle_permission_if_present", lambda *a, **k: False)
     monkeypatch.setattr(deeplink, "fire", lambda *a, **k: None)
-    monkeypatch.setattr(time, "sleep", lambda s: None)
+    clock = [0.0]                                     # WebDriverWait reads monotonic + sleep
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
     progress.reset()
     yield
     progress.reset()
@@ -197,6 +261,54 @@ def test_only_the_current_copy_is_kept_from_retrying():
 def test_unime_wires_both_error_hooks_to_the_page():
     assert SCREENS.probe("error") is error_page.present
     assert SCREENS.error_text is error_page.message
+
+
+# --- the result sheet, against the captured copy -------------------------------------------------
+
+@pytest.mark.parametrize("xml, said", [
+    (DPOP_SHEET, DPOP_SAID), (UNTRUSTED_SHEET, UNTRUSTED_SAID), (UNPARSED_SHEET, UNPARSED_SAID),
+], ids=["issuer-refused", "untrusted", "unparsed-answer"])
+def test_a_refusal_sheet_is_a_refusal_and_is_quoted_line_by_line(xml, said):
+    screen = Screen(xml)
+    assert result_sheet.verdict(screen) == result_sheet.REFUSED
+    assert result_sheet.message(screen) == said
+
+
+def test_the_all_done_sheet_is_stored():
+    assert result_sheet.verdict(Screen(DONE_SHEET)) == result_sheet.STORED
+
+
+@pytest.mark.parametrize("xml", [WORKING_SHEET, HOME, OFFER, TOAST_HOVI],
+                         ids=["working", "home", "offer", "toast"])
+def test_no_verdict_while_unime_is_working_or_shows_no_sheet(xml):
+    assert result_sheet.verdict(Screen(xml)) == ""
+
+
+def test_the_report_cell_shows_each_refusals_error_code():
+    """The report cuts a cell's text at 200 characters, and the flow's own sentence takes the
+    first ~70. The code has to come before that cut."""
+    for xml, code in ((DPOP_SHEET, "invalid_dpop_proof, Missing required DPoP proof, HTTP 400"),
+                      (UNTRUSTED_SHEET, "untrusted, No response"),
+                      (UNPARSED_SHEET, "invalid_response, No response")):
+        headline = ("FlowFailure: [rejected] [credential_flow] unime accepted the offer for "
+                    f"'credential_issuance' and then failed: \"{result_sheet.message(Screen(xml))}\"")
+        assert code in report._detail(headline)
+
+
+def test_a_new_refusal_title_still_reads_as_a_refusal():
+    screen = Screen(_sheet("Something else went wrong", "Try again.", "Error code", "x"))
+    assert result_sheet.verdict(screen) == result_sheet.REFUSED
+    assert result_sheet.code(screen) == "x"
+    assert result_sheet.message(screen) == "Something else went wrong. Error code: x. Try again."
+
+
+def test_an_unknown_title_without_an_error_code_is_waited_out_not_refused():
+    assert result_sheet.verdict(Screen(_sheet("Enter the code", "Kela sent you a code."))) == ""
+
+
+def test_a_title_that_ends_its_own_sentence_gets_no_second_full_stop():
+    screen = Screen(_sheet("Oops!", "Try again.", "Error code", "x"))
+    assert result_sheet.message(screen) == "Oops! Error code: x. Try again."
 
 
 # --- the flows -----------------------------------------------------------------------------------
@@ -257,10 +369,10 @@ def test_a_bare_home_screen_is_still_dismissed(monkeypatch):
 
 
 def test_a_toast_that_arrives_just_after_home_is_still_the_refusal():
-    """Insurance for the 5s home grace. On 2026-11-20 the three bare-home attempts were cold starts
-    where unime dropped the link (no UserError in logcat), so `dismissed` was right for them; in
-    every other attempt the refusal was logged 0.6-1.5s after delivery. A slower toast is not
-    known to happen, but costs nothing to allow for."""
+    """Insurance for the 5s home grace. A bare home after delivery is a cold start where unime
+    dropped the link (no UserError in logcat), so `dismissed` is right for it; a refusal is
+    normally logged 0.6-1.5s after delivery. A slower toast is not known to happen, but costs
+    nothing to allow for."""
     screen = Screen(HOME)
     start = time.time()
 
@@ -281,9 +393,11 @@ def test_the_connection_request_is_accepted_and_the_flow_goes_on_to_share(monkey
     screen.then = {"Accept connection": REQUEST, "Share credentials": HOME}
     _verify(screen)
     assert screen.tapped == ["Accept connection", "Share credentials"]
-    steps = progress.snapshot()["steps"]
-    assert "start: answered connection-request (1)" in steps
-    assert any("shared for" in s for s in steps)
+    assert progress.snapshot()["steps"] == [
+        "start: answered connection-request (1)",
+        "present: unime showed the screen it was waited for",
+        "present: unime shared for 'pension_verification', no error within 2s",
+    ]
 
 
 def test_a_connection_request_that_comes_back_is_not_accepted_forever(monkeypatch):
@@ -292,6 +406,10 @@ def test_a_connection_request_that_comes_back_is_not_accepted_forever(monkeypatc
     err = _raised(_verify, screen)
     assert screen.tapped == ["Accept connection"] * 2
     assert err.category == outcome.PROMPT_LOOP
+    assert str(err) == (
+        "[prompt_loop] [verification_flow] unime kept re-showing connection-request for "
+        "'pension_verification' instead of progressing to an information request. Every prompt "
+        "was answered and a fresh one appeared immediately")
 
 
 def test_the_connection_request_is_never_rejected_by_the_flow(monkeypatch):
@@ -300,3 +418,178 @@ def test_the_connection_request_is_never_rejected_by_the_flow(monkeypatch):
     screen.then = {"Accept connection": REQUEST, "Share credentials": HOME}
     _verify(screen)
     assert "Reject" not in screen.tapped
+
+
+def test_the_issuers_connection_request_is_accepted_and_the_flow_goes_on_to_the_offer(monkeypatch):
+    _no_grace(monkeypatch)
+    screen = Screen(ISSUER_CONNECTION)
+    screen.then = {"Accept connection": OFFER, "Accept credentials": HOME}
+    _issue(screen)
+    assert screen.tapped == ["Accept connection", "Accept credentials"]
+    assert progress.snapshot()["steps"] == [
+        "start: answered connection-request (1)",
+        "present: unime showed the screen it was waited for",
+        "present: unime accepted the offer for 'credential_issuance', no error within 2s",
+    ]
+
+
+def test_an_issuers_connection_request_that_comes_back_is_not_accepted_forever(monkeypatch):
+    _no_grace(monkeypatch)
+    screen = Screen(ISSUER_CONNECTION)                # tapping changes nothing
+    err = _raised(_issue, screen)
+    assert screen.tapped == ["Accept connection"] * 2
+    assert err.category == outcome.PROMPT_LOOP
+    assert str(err) == (
+        "[prompt_loop] [credential_flow] unime kept re-showing connection-request for "
+        "'credential_issuance' instead of progressing to a credential offer. Every prompt was "
+        "answered and a fresh one appeared immediately")
+
+
+# --- after the accept: the result sheet ----------------------------------------------------------
+
+def _offer_then(*after):
+    """An offer whose accept brings up `after`: one screen, or a list of (from_second, xml)."""
+    screen = Timed(OFFER, *(after if isinstance(after[0], tuple) else [(0, after[0])]))
+    screen.then = {"Accept credentials": None}
+    return screen
+
+
+class Timed(Screen):
+    """A screen that, once "Accept credentials" is tapped, follows a timeline on the virtual
+    clock: [(seconds after the tap, xml), ...]."""
+    def __init__(self, xml, *timeline):
+        super().__init__(xml)
+        self.timeline, self.tapped_at = timeline, None
+
+    def tap(self, label):
+        self.tapped.append(label)
+        if label == "Accept credentials":
+            self.tapped_at = time.monotonic()
+
+    def find_elements(self, by, value):
+        if self.tapped_at is not None:
+            now = [x for t, x in self.timeline if time.monotonic() - self.tapped_at >= t]
+            if now and now[-1] is not self.xml:
+                self.xml = now[-1]
+                self._load(self.xml)
+        return super().find_elements(by, value)
+
+
+@pytest.mark.parametrize("xml, said", [
+    (DPOP_SHEET, DPOP_SAID), (UNTRUSTED_SHEET, UNTRUSTED_SAID), (UNPARSED_SHEET, UNPARSED_SAID),
+], ids=["issuer-refused", "untrusted", "unparsed-answer"])
+def test_a_refusal_on_the_result_sheet_is_rejected_with_the_whole_sheet_quoted(
+        monkeypatch, xml, said):
+    _no_grace(monkeypatch)
+    err = _raised(_issue, _offer_then(xml))
+    assert err.category == outcome.REJECTED
+    assert str(err) == ("[rejected] [credential_flow] unime accepted the offer for "
+                        f"'credential_issuance' and then failed: \"{said}\". The step completed "
+                        "but the wallet rejected the result [no_retry]")
+
+
+def test_the_flow_waits_out_the_working_sheet_for_the_refusal(monkeypatch):
+    _no_grace(monkeypatch)
+    err = _raised(_issue, _offer_then((0, WORKING_SHEET), (1, DPOP_SHEET)))
+    assert DPOP_SAID in str(err)
+
+
+def test_a_refusal_sheet_that_comes_up_after_home_is_still_read(monkeypatch):
+    _no_grace(monkeypatch)
+    err = _raised(_issue, _offer_then((0, HOME), (1.4, UNTRUSTED_SHEET)))
+    assert err.category == outcome.REJECTED
+    assert UNTRUSTED_SAID in str(err)
+
+
+def test_all_done_completes_the_accept_stage(monkeypatch):
+    _no_grace(monkeypatch)
+    _issue(_offer_then((0, WORKING_SHEET), (1, DONE_SHEET)))
+    assert progress.snapshot()["steps"] == [
+        "present: unime showed the screen it was waited for",
+        "accept: unime accepted the offer for 'credential_issuance' and said \"All done!\"",
+    ]
+
+
+def test_with_no_sheet_the_flow_leaves_the_verdict_to_the_count(monkeypatch):
+    _no_grace(monkeypatch)
+    _issue(_offer_then(HOME))
+    assert progress.snapshot()["steps"] == [
+        "present: unime showed the screen it was waited for",
+        "present: unime accepted the offer for 'credential_issuance', no error within 2s",
+    ]
+
+
+def test_a_sheet_that_stays_working_is_not_a_refusal(monkeypatch):
+    _no_grace(monkeypatch)
+    _issue(_offer_then(WORKING_SHEET))
+    assert progress.snapshot()["steps"][-1] == (
+        "present: unime accepted the offer for 'credential_issuance', no error within 2s")
+
+
+def test_a_toast_after_the_accept_is_still_rejected_with_its_own_words(monkeypatch):
+    _no_grace(monkeypatch)
+    err = _raised(_issue, _offer_then(TOAST_HOVI))
+    assert str(err) == ("[rejected] [credential_flow] unime accepted the offer for "
+                        f"'credential_issuance' and then failed: \"{HEADING}: {HOVI_CAUSE}\". The "
+                        "step completed but the wallet rejected the result")
+
+
+def test_a_toast_after_the_accept_is_answered_without_waiting_for_a_sheet(monkeypatch):
+    _no_grace(monkeypatch)
+    screen = _offer_then(TOAST_HOVI)
+    with pytest.raises(outcome.FlowFailure):
+        _issue(screen)
+    assert time.monotonic() - screen.tapped_at < 0.5
+
+
+def test_the_flow_waits_the_whole_offer_timeout_for_the_sheet(monkeypatch):
+    _no_grace(monkeypatch)
+    screen = _offer_then((0, HOME), (8, DPOP_SHEET))
+    with pytest.raises(outcome.FlowFailure) as exc:
+        cf.run(screen, provider=SimpleNamespace(get=lambda n: "openid-credential-offer://x"),
+               credential_name="credential_issuance", app_package=PACKAGE,
+               timeouts={"default": 2, "credential_offer": 10})
+    assert DPOP_SAID in str(exc.value)
+
+
+def test_an_unknown_error_code_is_rejected_but_may_be_retried(monkeypatch):
+    _no_grace(monkeypatch)
+    sheet = _sheet("Couldn't add the credential", "Something new.", "Error code", "new_code")
+    err = _raised(_issue, _offer_then(sheet))
+    assert str(err) == ("[rejected] [credential_flow] unime accepted the offer for "
+                        "'credential_issuance' and then failed: \"Couldn't add the credential. "
+                        "Error code: new_code. Something new.\". The step completed but the wallet "
+                        "rejected the result")
+
+
+def test_a_sheet_gone_before_it_is_read_publishes_no_empty_quote():
+    ctx = SimpleNamespace(flow="credential_flow", what="credential_issuance")
+    with pytest.raises(outcome.FlowFailure) as exc:
+        failures.raise_refused_result(Screen(HOME), SCREENS, ctx, action="accepted the offer for")
+    assert str(exc.value) == ("[rejected] [credential_flow] unime accepted the offer for "
+                              "'credential_issuance' and then failed. The step completed but the "
+                              "wallet rejected the result")
+
+
+class _Gone:
+    """An element unime redrew between finding it and reading it."""
+    def get_attribute(self, name):
+        raise StaleElementReferenceException("gone")
+
+
+def test_a_title_that_goes_stale_mid_read_is_read_again(monkeypatch):
+    _no_grace(monkeypatch)
+
+    class Stale(Timed):
+        stale = 1
+
+        def find_elements(self, by, value):
+            found = super().find_elements(by, value)
+            if self.tapped_at is not None and "interaction-result-title" in value and self.stale:
+                self.stale -= 1
+                return [_Gone()]
+            return found
+
+    _issue(Stale(OFFER, (0, DONE_SHEET)))
+    assert progress.snapshot()["steps"][-1] == (
+        "accept: unime accepted the offer for 'credential_issuance' and said \"All done!\"")

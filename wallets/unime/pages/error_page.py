@@ -9,23 +9,24 @@ from base.utils import wait_present
 # of these TextViews, so the only anchor is the copy itself. A wording change in a new build
 # silences this detection without failing anything: first thing to re-check after a unime update.
 #
-# Current copy (unime 0.19.1, seen 2026-11-20 in 21 dumps of reports/2026-11-20_14-40-17): a toast
-# card with a heading and, in the next TextView, a line naming the cause:
+# Current copy: a toast card with a heading and, in the next TextView, a line naming the cause:
 #
 #     "Couldn't open this request"
-#     "UniMe got an answer from core-agent.hovi.id that it couldn't understand. Contact them if
-#      this keeps happening."                       (issuance, every issuer; logcat InvalidResponse)
 #     "This QR code isn't a request UniMe can handle. Scan a QR code for receiving or sharing
-#      credentials."                                (verification; logcat InvalidQrCode)
+#      credentials."                                (verification; logcat InvalidQrCode; 0.21.0)
+#     "UniMe got an answer from core-agent.hovi.id that it couldn't understand. Contact them if
+#      this keeps happening."                       (issuance; logcat InvalidResponse; 0.19.1)
 #
 # The heading alone is specific enough to anchor on. The cause line is read, not matched, because
 # its wording varies with the cause and the counterparty.
+#
+# Not recognised here: a refusal after the offer is accepted. unime shows that on its result sheet
+# ("Couldn't add the credential", "<Issuer> didn't issue this"), which result_sheet.py reads.
 HEADING = "Couldn't open this request"
 _HEADING = f'//*[@text="{HEADING}"]'
 _CAUSE = f'{_HEADING}/following-sibling::android.widget.TextView[1]'
 
-# Older builds (found 2026-09-02 in 26 of 94 failure dumps): "Oops!" over "Something went wrong.
-# Please try again." Kept for them. Both lines are required, because "Oops!" alone is a plausible
+# Older builds show "Oops!" over "Something went wrong. Please try again." Kept for them. Both lines are required, because "Oops!" alone is a plausible
 # string elsewhere in a wallet and the message alone is generic.
 _OLD_HEADING = '//*[@text="Oops!"]'
 _OLD_MESSAGE = '//*[starts-with(@text,"Something went wrong")]'
@@ -78,8 +79,7 @@ def keeps_no_retry(said: str) -> bool:
     """Whether a rerun would only repeat this refusal.
 
     Yes for the current copy: its cause line says unime could not understand the counterparty's
-    answer, or that the link is not a request it handles, and that repeated on every attempt
-    whose dump captured it, in all 8 cells that showed it in reports/2026-11-20_14-40-17. The older
-    copy's causes were never separated, so it keeps the default of being retried.
+    answer, or that the link is not a request it handles, and every attempt gets the same answer.
+    The older copy's causes were never separated, so it keeps the default of being retried.
     """
     return said.startswith(HEADING)
