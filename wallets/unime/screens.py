@@ -12,9 +12,10 @@ SCREENS = Screens(
     # Not mapped, so left UNKNOWN rather than claimed absent: a failure message then says they are
     # unmapped instead of implying they were checked and found clean.
     #   processing, success — unime's progress and success come on the result sheet it shows
-    #                         after an accept; credential_flow reads that sheet itself
+    #                         after an accept or a share; the flows read that sheet themselves
     #                         (pages/result_sheet.py), after this wait loop is done
-    #   no_match            — unime has not been seen with a verification request it cannot answer
+    #   no_match            — with nothing to answer a verification request, unime returns to home
+    #                         without showing anything; the cause is only in its logcat
 
     # unime's error toast sits on top of home, so home is visible at the same moment. The loop
     # checks error first, which is what keeps a rejection from reading as `dismissed`. A bare home

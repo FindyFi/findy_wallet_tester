@@ -26,7 +26,7 @@ from wallets.unime.flows import _failures as failures
 from wallets.unime.flows import credential_flow as cf, verification_flow as vf
 from wallets.unime.pages import (
     connection_request_page, credential_offer_page, error_page, home_page, pin_page,
-    result_sheet, verification_request_page)
+    result_sheet, verification_request_page, verification_review_page)
 from wallets.unime.screens import SCREENS
 
 PACKAGE = "com.impierce.identity_wallet"
@@ -70,7 +70,24 @@ ISSUER_CONNECTION = _screen(
     "is linked to the DID that signed it.",
     "New connection", "Only accept new connections that you recognize and trust",
     "Accept connection", "Reject")
-REQUEST = _screen("Verification Request", "Share credentials", "Reject")
+VERIFIER = "https://procivis.staging.findy.fi"
+
+
+def _button(text):
+    return f'<android.widget.Button text="{text}" package="{PACKAGE}"/>'
+
+
+# unime 0.21.0's information request, then the review it leads to; the verifier's name is in the
+# review's share button.
+SHARE_DATA = _screen(
+    "Share Data", f"{VERIFIER} wants to see", "procivis.staging.findy.fi", "Unverified Domain",
+    "3 of 3 requested fields shared",
+    extra=_button("Review and share") + _button("Decline"))
+REVIEW = _screen(
+    "Review", f"You are sharing with {VERIFIER}", "procivis.staging.findy.fi",
+    "Unverified Domain", "Will be shared · 3 fields",
+    "Kela Pension Credential · omakela.pensiondemo.findy.fi",
+    extra=_button(f"Share with {VERIFIER}") + _button("Decline"))
 OFFER = _screen("Credential Offer", "Accept credentials", "Reject")
 
 
@@ -203,7 +220,7 @@ def fast_probes(monkeypatch):
     """`wait_present` polls on the real clock; a fake screen answers at once instead. Waits that
     use WebDriverWait directly run on a virtual clock, so a timeout costs no real time."""
     for module in (error_page, connection_request_page, credential_offer_page, home_page,
-                   pin_page, verification_request_page):
+                   pin_page, verification_request_page, verification_review_page):
         monkeypatch.setattr(module, "wait_present", _fast_wait_present)
     monkeypatch.setattr(outcome, "detect_crash_or_anr", lambda *a, **k: None)
     monkeypatch.setattr(interstitials, "handle_permission_if_present", lambda *a, **k: False)
@@ -230,10 +247,11 @@ def test_the_error_probe_matches_each_copy_and_reads_what_unime_said(xml, said):
 
 
 @pytest.mark.parametrize("xml", [
-    HOME, CONNECTION, REQUEST, OFFER,
+    HOME, CONNECTION, SHARE_DATA, REVIEW, OFFER,
     _screen(*HOME_TEXTS, OLD_HEADING),                 # "Oops!" alone is not the screen
     _screen(*HOME_TEXTS, OLD_MESSAGE),                 # nor is the generic sentence alone
-], ids=["home", "connection-request", "request", "offer", "old-heading-only", "old-message-only"])
+], ids=["home", "connection-request", "share-data", "review", "offer", "old-heading-only",
+        "old-message-only"])
 def test_the_error_probe_stays_quiet_on_every_other_screen(xml):
     screen = Screen(xml)
     assert not error_page.present(screen)
@@ -390,13 +408,16 @@ def test_a_toast_that_arrives_just_after_home_is_still_the_refusal():
 def test_the_connection_request_is_accepted_and_the_flow_goes_on_to_share(monkeypatch):
     _no_grace(monkeypatch)
     screen = Screen(CONNECTION)
-    screen.then = {"Accept connection": REQUEST, "Share credentials": HOME}
+    screen.then = {"Accept connection": SHARE_DATA, "Review and share": REVIEW,
+                   f"Share with {VERIFIER}": ALL_DONE}
     _verify(screen)
-    assert screen.tapped == ["Accept connection", "Share credentials"]
+    assert screen.tapped == ["Accept connection", "Review and share", f"Share with {VERIFIER}"]
     assert progress.snapshot()["steps"] == [
         "start: answered connection-request (1)",
         "present: unime showed the screen it was waited for",
-        "present: unime shared for 'pension_verification', no error within 2s",
+        "open: unime showed the screen it was waited for",
+        "match: unime offered its review of the data to share",
+        "accept: unime shared for 'pension_verification' and said \"All done!\"",
     ]
 
 
@@ -415,9 +436,10 @@ def test_a_connection_request_that_comes_back_is_not_accepted_forever(monkeypatc
 def test_the_connection_request_is_never_rejected_by_the_flow(monkeypatch):
     _no_grace(monkeypatch)
     screen = Screen(CONNECTION)
-    screen.then = {"Accept connection": REQUEST, "Share credentials": HOME}
+    screen.then = {"Accept connection": SHARE_DATA, "Review and share": REVIEW,
+                   f"Share with {VERIFIER}": ALL_DONE}
     _verify(screen)
-    assert "Reject" not in screen.tapped
+    assert "Reject" not in screen.tapped and "Decline" not in screen.tapped
 
 
 def test_the_issuers_connection_request_is_accepted_and_the_flow_goes_on_to_the_offer(monkeypatch):
@@ -455,16 +477,17 @@ def _offer_then(*after):
 
 
 class Timed(Screen):
-    """A screen that, once "Accept credentials" is tapped, follows a timeline on the virtual
-    clock: [(seconds after the tap, xml), ...]."""
-    def __init__(self, xml, *timeline):
+    """A screen that, once `trigger` is tapped, follows a timeline on the virtual clock:
+    [(seconds after the tap, xml), ...]. Other taps act as on a `Screen`."""
+    def __init__(self, xml, *timeline, trigger="Accept credentials"):
         super().__init__(xml)
-        self.timeline, self.tapped_at = timeline, None
+        self.timeline, self.tapped_at, self.trigger = timeline, None, trigger
 
     def tap(self, label):
+        if label != self.trigger:
+            return super().tap(label)
         self.tapped.append(label)
-        if label == "Accept credentials":
-            self.tapped_at = time.monotonic()
+        self.tapped_at = time.monotonic()
 
     def find_elements(self, by, value):
         if self.tapped_at is not None:
@@ -593,3 +616,117 @@ def test_a_title_that_goes_stale_mid_read_is_read_again(monkeypatch):
     _issue(Stale(OFFER, (0, DONE_SHEET)))
     assert progress.snapshot()["steps"][-1] == (
         "accept: unime accepted the offer for 'credential_issuance' and said \"All done!\"")
+
+
+# --- verification: Share Data -> Review -> result sheet ------------------------------------------
+
+def _all_done(verifier=VERIFIER):
+    return _sheet("All done!", f"{verifier} accepted your data.", f"Sent to {verifier}",
+                  f"Approved by {verifier}", "Closing automatically in 5 s", buttons=("Done",))
+
+
+ALL_DONE = _all_done()
+
+
+def _shared(*, verifier=VERIFIER, review=None, then=None):
+    """A phone that is on Share Data, reviews, shares, and ends on `then` (default: all done)."""
+    screen = Screen(SHARE_DATA)
+    screen.then = {"Review and share": review or REVIEW.replace(VERIFIER, verifier),
+                   f"Share with {verifier}": then or _all_done(verifier)}
+    return screen
+
+
+@pytest.mark.parametrize("verifier", [VERIFIER, "verifier.example"])
+def test_the_share_data_screen_is_reviewed_shared_and_read_from_the_result_sheet(monkeypatch,
+                                                                                 verifier):
+    _no_grace(monkeypatch)
+    screen = _shared(verifier=verifier)
+    _verify(screen)
+    assert screen.tapped == ["Review and share", f"Share with {verifier}"]
+    assert progress.snapshot()["steps"] == [
+        "present: unime showed the screen it was waited for",
+        "open: unime showed the screen it was waited for",
+        "match: unime offered its review of the data to share",
+        "accept: unime shared for 'pension_verification' and said \"All done!\"",
+    ]
+
+
+def test_a_refusal_sheet_after_the_share_is_rejected_and_quoted(monkeypatch):
+    _no_grace(monkeypatch)
+    # unime's sheet for a refused presentation is not known yet; the issuance refusal stands in for it.
+    err = _raised(_verify, _shared(then=UNTRUSTED_SHEET))
+    assert err.category == outcome.REJECTED
+    # The codes unime's refusals keep from retrying are the same for a presentation as for an offer.
+    assert str(err) == (
+        "[rejected] [verification_flow] unime shared for 'pension_verification' and then failed: "
+        f"\"{UNTRUSTED_SAID}\". The step completed but the wallet rejected the result [no_retry]")
+
+
+def test_a_toast_after_the_share_is_rejected_with_its_own_words(monkeypatch):
+    _no_grace(monkeypatch)
+    err = _raised(_verify, _shared(then=TOAST_HOVI))
+    assert str(err) == ("[rejected] [verification_flow] unime shared for "
+                        f"'pension_verification' and then failed: \"{HEADING}: {HOVI_CAUSE}\". "
+                        "The step completed but the wallet rejected the result")
+
+
+def test_a_review_that_never_comes_is_not_shared(monkeypatch):
+    _no_grace(monkeypatch)
+    screen = _shared(review=SHARE_DATA)                # tapping "Review and share" changes nothing
+    err = _raised(_verify, screen)
+    assert screen.tapped == ["Review and share"]
+    assert err.category == outcome.PROCESSING
+    assert str(err) == (
+        "[processing] [verification_flow] unime was in front when the 2s wait for "
+        "'pension_verification' ran out, but showed no review of the data to share, no error and "
+        "no home screen that this framework recognises. The URL used the openid4vp:// scheme; "
+        "whether unime registers it could not be read from the device. No "
+        "processing/no_match/success screen is mapped for unime, so one may have been showing "
+        "unrecognised.")
+
+
+def test_a_toast_that_has_faded_by_the_time_it_is_probed_is_not_a_pass(monkeypatch):
+    _no_grace(monkeypatch)
+    monkeypatch.setattr(vf, "_after_share", lambda driver, timeout: vf._TOAST)
+    err = _raised(_verify, _shared(then=HOME))
+    assert err.category == outcome.PROCESSING
+    assert str(err) == (
+        "[processing] [verification_flow] unime shared for 'pension_verification' but showed "
+        "neither its result sheet nor an error within 2s. Whether the presentation reached the "
+        "verifier is unknown")
+
+
+def _share_then(*after):
+    """Share Data, then Review, then `after` (a list of (from_second, xml)) once shared."""
+    screen = Timed(SHARE_DATA, *after, trigger=f"Share with {VERIFIER}")
+    screen.then = {"Review and share": REVIEW}
+    return screen
+
+
+def test_a_toast_after_the_share_is_answered_without_waiting_for_a_sheet(monkeypatch):
+    _no_grace(monkeypatch)
+    screen = _share_then((0, TOAST_HOVI))
+    with pytest.raises(outcome.FlowFailure):
+        _verify(screen)
+    assert time.monotonic() - screen.tapped_at < 0.5
+
+
+def test_a_result_sheet_that_comes_up_after_home_is_still_read(monkeypatch):
+    _no_grace(monkeypatch)
+    # Calls vf.run directly: it needs a longer credential_offer timeout than _verify gives.
+    vf.run(_share_then((0, HOME), (3, ALL_DONE)),
+           provider=SimpleNamespace(get=lambda n: "openid4vp://x"),
+           credential_name="pension_verification", app_package=PACKAGE,
+           timeouts={"default": 2, "credential_offer": 10})
+    assert progress.snapshot()["steps"][-1] == (
+        "accept: unime shared for 'pension_verification' and said \"All done!\"")
+
+
+def test_a_share_that_ends_on_bare_home_is_not_a_pass(monkeypatch):
+    _no_grace(monkeypatch)
+    err = _raised(_verify, _shared(then=HOME))
+    assert err.category == outcome.PROCESSING
+    assert str(err) == (
+        "[processing] [verification_flow] unime shared for 'pension_verification' but showed "
+        "neither its result sheet nor an error within 2s. Whether the presentation reached the "
+        "verifier is unknown")

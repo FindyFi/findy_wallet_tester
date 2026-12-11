@@ -1,11 +1,12 @@
-"""unime's result sheet: what it says about an offer once the offer is accepted.
+"""unime's result sheet: what it says once an offer is accepted or a presentation is shared.
 
-After the accept unime raises a sheet over home. Its title carries resource-id
-"interaction-result-title", the one resource-id unime exposes on these screens, so the sheet is
-found by it and its verdict read from the title's copy (unime 0.21.0):
+After the accept, or after the share on the review screen, unime raises a sheet over home. Its
+title carries resource-id "interaction-result-title", the one resource-id unime exposes on these
+screens, so the sheet is found by it and its verdict read from the title's copy (unime 0.21.0):
 
     "Requesting from <issuer>"        still working
-    "All done!"                       stored; the sheet closes itself after a few seconds
+    "All done!"                       stored, or accepted by the verifier; the sheet closes itself
+                                      after a few seconds
     "Couldn't add the credential"     unime refused the issuer (error code untrusted,
                                       invalid_response)
     "<Issuer> didn't issue this"      the issuer refused unime (error code invalid_dpop_proof)
@@ -15,9 +16,9 @@ does not, so a new refusal wording still reads as one, and an unknown title with
 (another step unime may show under the same id) is waited out instead.
 
 Under the title a refusal shows, as sibling lines: what unime concluded, two steps ("Request sent
-to Kela", "Refused by Kela"), then "Error code" followed by the code, a detail and, when the issuer
-answered, its HTTP status. The quote keeps every line, so a failure carries the code and the
-issuer's own reason.
+to Kela", "Refused by Kela"), then "Error code" followed by the code, a detail and, when the
+counterparty answered, its HTTP status. The quote keeps every line, so a failure carries the code
+and the counterparty's own reason.
 """
 from appium.webdriver.common.appiumby import AppiumBy
 
@@ -29,9 +30,9 @@ DONE = "All done!"
 _WORKING = "Requesting from"
 _ERROR_CODE = "Error code"
 
-# Codes every attempt at the same offer gets again: they come from the counterparty's setup (an
-# untrusted issuer, an answer unime cannot parse, a proof the issuer requires), so a rerun only
-# repeats them. Any other code is retried.
+# Codes every attempt at the same offer or request gets again: they come from the counterparty's
+# setup (an untrusted issuer or verifier, an answer unime cannot parse, a proof the issuer
+# requires), so a rerun only repeats them. Any other code is retried.
 KEEPS_NO_RETRY = frozenset({"untrusted", "invalid_response", "invalid_dpop_proof"})
 
 STORED = "stored"
