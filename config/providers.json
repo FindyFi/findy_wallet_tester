@@ -107,27 +107,6 @@
                 }
             }
         },
-        "eudiplo_loyalty": {
-            "type": "api",
-            "base_url": "https://playground.eudi-wallet.org",
-            "group": "FIDES Community",
-            "credential_type": {
-                "name": "Loyalty Card as SD-JWT",
-                "format": "dc+sd-jwt",
-                "vct": "urn:eudi:eaa:loyalty-card:1"
-            },
-            "issuer_metadata": "https://eudiplo.eudi-wallet.org/.well-known/openid-credential-issuer/issuers/playground",
-            "credential_configuration_id": "loyalty-card",
-            "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "path": "/api/issue",
-                    "body": {
-                        "credentialId": "loyalty-card"
-                    }
-                }
-            }
-        },
         "talao_pid": {
             "base_url": "https://talao.co",
             "group": "FIDES Community",
@@ -179,27 +158,6 @@
                     "method": "GET",
                     "path": "/api/demo/civil-registry?format=openid4vc-sdjwt&credential=verandia-citizen-id&signer=x5c",
                     "response_field": "url"
-                }
-            }
-        },
-        "eudiplo_honorary": {
-            "type": "api",
-            "base_url": "https://playground.eudi-wallet.org",
-            "group": "FIDES Community",
-            "credential_type": {
-                "name": "Honorary Engagement Card as SD-JWT",
-                "format": "dc+sd-jwt",
-                "vct": "urn:de:eaa:ehrenamtskarte:1"
-            },
-            "issuer_metadata": "https://eudiplo.eudi-wallet.org/.well-known/openid-credential-issuer/issuers/playground",
-            "credential_configuration_id": "honorary",
-            "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "path": "/api/issue",
-                    "body": {
-                        "credentialId": "honorary-engagement-card"
-                    }
                 }
             }
         },
@@ -588,6 +546,48 @@
                 }
             }
         },
+        "eudiplo_loyalty": {
+            "type": "api",
+            "base_url": "https://playground.eudi-wallet.org",
+            "group": "EUDI credentials",
+            "credential_type": {
+                "name": "Loyalty Card as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "urn:eudi:eaa:loyalty-card:1"
+            },
+            "issuer_metadata": "https://eudiplo.eudi-wallet.org/.well-known/openid-credential-issuer/issuers/playground",
+            "credential_configuration_id": "loyalty-card",
+            "credentials": {
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "/api/issue",
+                    "body": {
+                        "credentialId": "loyalty-card"
+                    }
+                }
+            }
+        },
+        "eudiplo_honorary": {
+            "type": "api",
+            "base_url": "https://playground.eudi-wallet.org",
+            "group": "EUDI credentials",
+            "credential_type": {
+                "name": "Honorary Engagement Card as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "urn:de:eaa:ehrenamtskarte:1"
+            },
+            "issuer_metadata": "https://eudiplo.eudi-wallet.org/.well-known/openid-credential-issuer/issuers/playground",
+            "credential_configuration_id": "honorary",
+            "credentials": {
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "/api/issue",
+                    "body": {
+                        "credentialId": "honorary-engagement-card"
+                    }
+                }
+            }
+        },
         "findynet_ips": {
             "type": "api",
             "base_url": "https://ips.digicredential.eu",
@@ -682,25 +682,6 @@
                 "pension_verification": {
                     "type": "verification",
                     "path": "/"
-                }
-            }
-        },
-        "eudiplo_loyalty": {
-            "type": "api",
-            "base_url": "https://playground.eudi-wallet.org",
-            "group": "FIDES Community",
-            "credential_type": {
-                "name": "Loyalty Card as SD-JWT",
-                "format": "dc+sd-jwt",
-                "vct": "urn:eudi:eaa:loyalty-card:1"
-            },
-            "credentials": {
-                "loyalty_verification": {
-                    "type": "verification",
-                    "path": "/api/verify",
-                    "body": {
-                        "useCase": "sports-shop"
-                    }
                 }
             }
         },
@@ -988,6 +969,25 @@
                         "authorization_request_scheme": "openid4vp"
                     },
                     "response_field": "authorization_request_uri"
+                }
+            }
+        },
+        "eudiplo_loyalty": {
+            "type": "api",
+            "base_url": "https://playground.eudi-wallet.org",
+            "group": "EUDI credentials",
+            "credential_type": {
+                "name": "Loyalty Card as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "urn:eudi:eaa:loyalty-card:1"
+            },
+            "credentials": {
+                "loyalty_verification": {
+                    "type": "verification",
+                    "path": "/api/verify",
+                    "body": {
+                        "useCase": "sports-shop"
+                    }
                 }
             }
         },
