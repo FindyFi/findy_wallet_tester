@@ -16,6 +16,7 @@ and retrying the unchanged request twice more only buries that message under two
 failures.
 """
 import json
+import urllib.parse
 from pathlib import Path
 
 import pytest
@@ -497,20 +498,50 @@ def test_every_registry_entry_gets_the_provider_its_type_names(section, row, ent
 
 # Their request names the credential in the vendor's own terms (Hovi's playground type, the IPS
 # demo's protocol) or not at all (Lissi's issuance call takes no body; its id "pid" only appears
-# in the minted offer; Opintotodiste names a demo record, and the issuer picks the configuration
-# from that record's kind), so the recorded configuration id cannot be checked in it.
+# in the minted offer), so the recorded configuration id cannot be checked in it.
+# The Talao three are exempt for the same reason: their request is only a sandbox page path, and
+# the id is in the offer, not in our request. The Opintotodiste two are exempt like them: their
+# request names a demo record ref, and the id is in the minted offer.
+# eudiplo_honorary and verana are not exempt from checking, only from the plain id check: their
+# request does name the credential, in the vendor's own term, so _VENDOR_TERM pins that term to
+# the configuration id it stands for and checks it in the request in its own way.
 _ID_NOT_IN_REQUEST = {"hovi_playground_pid_mdoc", "hovi_playground_pid_sdjwt", "findynet_ips",
-                      "lissi_pid_sdjwt", "opintotodiste_student_status_sdjwt",
-                      "opintotodiste_openbadge_sdjwt"}
+                      "lissi_pid_sdjwt", "talao_pid", "talao_pid_ref", "talao_lpid",
+                      "opintotodiste_student_status_sdjwt", "opintotodiste_openbadge_sdjwt"}
+
+_VERANA_ID = "https://civil-registry.verandia.playground.testnet.verana.network/vt/schemas-46-jsc.json"
+# name: (configuration id the term stands for, how the request names it). "leaf" is a whole value
+# somewhere in the request; "query" is a query parameter of some URL in it.
+_VENDOR_TERM = {
+    "eudiplo_honorary": ("honorary", ("leaf", "honorary-engagement-card")),
+    "verana": (_VERANA_ID, ("query", "credential", "verandia-citizen-id")),
+}
 
 
 @pytest.mark.parametrize("name,entry",
                          [(n, e) for n, e in _REGISTRY["issuers"].items()
-                          if "credential_configuration_id" in e and n not in _ID_NOT_IN_REQUEST])
+                          if "credential_configuration_id" in e and n not in _ID_NOT_IN_REQUEST
+                          and n not in _VENDOR_TERM])
 def test_the_recorded_configuration_id_is_the_one_the_request_asks_for(name, entry):
     # The report describes the configuration named at the top level; an offer for another one
     # would make that description silently wrong.
     assert entry["credential_configuration_id"] in set(_leaves(entry["credentials"]))
+
+
+@pytest.mark.parametrize("name", list(_VENDOR_TERM))
+def test_a_vendor_term_stands_for_the_recorded_configuration_id_and_is_in_the_request(name):
+    config_id, term = _VENDOR_TERM[name]
+    entry = _REGISTRY["issuers"][name]
+    # Changing the configuration without the request, or the request without the configuration,
+    # must fail here.
+    assert entry["credential_configuration_id"] == config_id
+    leaves = set(_leaves(entry["credentials"]))
+    if term[0] == "leaf":
+        assert term[1] in leaves
+    else:
+        _, param, value = term
+        queries = [urllib.parse.parse_qs(urllib.parse.urlsplit(leaf).query) for leaf in leaves]
+        assert any(q.get(param) == [value] for q in queries)
 
 
 def _leaves(value):

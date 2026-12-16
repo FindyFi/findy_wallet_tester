@@ -534,6 +534,31 @@ ITB_PASSWORD=yourpassword
 
 The `${ITB_USERNAME}` and `${ITB_PASSWORD}` placeholders in config are resolved at runtime, so the credentials never need to appear in config files.
 
+## Tagging the testing tool for the report's changelog
+
+The published report lists updates of the testing tool, so a reader can tell a wallet that got
+worse from a testing tool that has not yet learned the wallet's new screens. It reads them from
+this repository's **annotated** git tags (`git tag -a`; lightweight tags are ignored) and shows
+nothing until the first one. Tag on the day the nightly run starts using the update; the tag's
+date is the day it counts from. The tag name is free (for example `v2026.11.19`).
+
+```
+Follows the new screens of Gataca 2.6.5.
+
+wallet: gataca 2.6.5
+wallet: toppan 1.6.2 from 2026-11-20
+```
+
+- The **first line** is the note shown to readers (100 characters at most).
+- Each `wallet: <wallet key> <version> [from YYYY-MM-DD]` line names a wallet version the update
+  is for, one per line, anywhere in the message. The wallet key is the key the history uses
+  (`gataca`, not `gataca-jwk`). `from` is the day the problem began; without it the report uses
+  the first recorded run with that version.
+- A tag with no `wallet:` line is a tool-wide release: listed, not drawn on the chart.
+
+The report fetches tags from `origin` before it reads them (a failed fetch is one line on
+stderr and the local tags are used); `generate_report.py --no-tag-fetch` skips the fetch.
+
 ## Implementation notes
 
 ### Intentional Appium bypasses
