@@ -126,20 +126,13 @@
         },
         "talao_lpid": {
             "base_url": "https://talao.co",
-            "group": "EUDI",
-            "credential_type": {
-                "name": "Legal Person Identification (LPID)",
-                "format": "vc+sd-jwt",
-                "vct": "EWC_LPID_Attestation"
-            },
-            "issuer_metadata": "https://talao.co/.well-known/openid-credential-issuer/issuer/uwbcbtilws",
-            "credential_configuration_id": "Lpid",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
                     "path": "sandbox/issuer/test_17"
                 }
-            }
+            },
+            "group": "EUDI"
         },
         "talao_pid_ref": {
             "base_url": "https://talao.co",
@@ -491,7 +484,7 @@
         "lissi_pid_sdjwt": {
             "type": "api",
             "base_url": "https://ux-backend-demo.lissi.io",
-            "group": "PID",
+            "group": "EUDI",
             "credential_type": {
                 "name": "Lissi demo PID as SD-JWT",
                 "format": "vc+sd-jwt",
@@ -512,41 +505,20 @@
         "verana": {
             "type": "api",
             "base_url": "https://playground.testnet.verana.network",
+            "group": "Others",
+            "credential_type": {
+                "name": "Verandia Citizen ID as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "https://civil-registry.verandia.playground.testnet.verana.network/vt/vct/46"
+            },
+            "issuer_metadata": "https://civil-registry.verandia.playground.testnet.verana.network/.well-known/openid-credential-issuer/oid4vci/issuer",
+            "credential_configuration_id": "https://civil-registry.verandia.playground.testnet.verana.network/vt/schemas-46-jsc.json",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
                     "method": "GET",
                     "path": "/api/demo/civil-registry?format=openid4vc-sdjwt&credential=verandia-citizen-id&signer=x5c",
                     "response_field": "url"
-                }
-            },
-            "group": "PID"
-        },
-        "animo_mdl": {
-            "type": "api",
-            "base_url": "https://playground.animo.id",
-            "group": "mDL",
-            "credential_type": {
-                "name": "Driving License (mDL)",
-                "format": "mso_mdoc",
-                "doctype": "org.iso.18013.5.1.mDL"
-            },
-            "issuer_metadata": "https://playground.animo.id/oid4vci/188e2459-6da8-4431-9062-2fcdac274f41/.well-known/openid-credential-issuer",
-            "credential_configuration_id": "mdl-mdoc-bdr",
-            "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "path": "/api/offers/create",
-                    "body": {
-                        "credentialSupportedIds": [
-                            "mdl-mdoc-bdr"
-                        ],
-                        "authorization": "none",
-                        "requireDpop": false,
-                        "requireWalletAttestation": false,
-                        "requireKeyAttestation": false
-                    },
-                    "response_field": "credentialOffer"
                 }
             }
         },
@@ -566,82 +538,6 @@
                 "credential_issuance": {
                     "type": "issuance",
                     "configuration_id": "mDL"
-                }
-            }
-        },
-        "talao_lpid": {
-            "base_url": "https://talao.co",
-            "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "path": "sandbox/issuer/test_17"
-                }
-            },
-            "group": "Legal PID"
-        },
-        "animo_av_mdoc": {
-            "type": "api",
-            "base_url": "https://playground.animo.id",
-            "group": "Age Verification",
-            "credential_type": {
-                "name": "Age Verification as mDoc",
-                "format": "mso_mdoc",
-                "doctype": "eu.europa.ec.av.1"
-            },
-            "issuer_metadata": "https://playground.animo.id/oid4vci/188e2459-6da8-4431-9062-2fcdac274f41/.well-known/openid-credential-issuer",
-            "credential_configuration_id": "proof_of_age-bdr",
-            "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "path": "/api/offers/create",
-                    "body": {
-                        "credentialSupportedIds": [
-                            "proof_of_age-bdr"
-                        ],
-                        "authorization": "none",
-                        "requireDpop": false,
-                        "requireWalletAttestation": false,
-                        "requireKeyAttestation": false
-                    },
-                    "response_field": "credentialOffer"
-                }
-            }
-        },
-        "igrant_playground_av_mdoc": {
-            "type": "api",
-            "base_url": "https://issuer-playground.igrant.io",
-            "group": "Age Verification",
-            "credential_type": {
-                "name": "Age Verification as mDoc",
-                "format": "mso_mdoc",
-                "doctype": "eu.europa.ec.av.1"
-            },
-            "issuer_metadata": "https://issuer-playground-service.igrant.io/.well-known/openid-credential-issuer",
-            "credential_configuration_id": "eu.europa.ec.av.1",
-            "notes": "Offers carry explicit claims: without them the playground marks the session claims_pending and issues deferred, waiting for an operator to submit claims.",
-            "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "path": "/credential_offers",
-                    "body": {
-                        "credential_configuration_ids": [
-                            "eu.europa.ec.av.1"
-                        ],
-                        "grants": {
-                            "pre_authorized_code": true
-                        },
-                        "claims": {
-                            "age_over_15": true,
-                            "age_over_18": true,
-                            "age_over_21": true,
-                            "issuing_country": "FI",
-                            "expiry_date": "2030-12-31"
-                        },
-                        "require_wallet_attestation": false,
-                        "require_key_attestation": false,
-                        "url_scheme": "openid-credential-offer://"
-                    },
-                    "response_field": "credential_offer_deeplink"
                 }
             }
         },
@@ -709,7 +605,7 @@
         "findynet_ips": {
             "type": "api",
             "base_url": "https://ips.digicredential.eu",
-            "group": "EUDI",
+            "group": "Others",
             "credential_type": {
                 "name": "International Patient Summary as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -726,47 +622,6 @@
                         "content": "{{get:/IPS_IG-bundle-01.json}}",
                         "protocol": "OPENID4VCI_FINAL1"
                     },
-                    "response_field": "url"
-                }
-            }
-        },
-        "lissi_pid_sdjwt": {
-            "type": "api",
-            "base_url": "https://ux-backend-demo.lissi.io",
-            "group": "EUDI",
-            "credential_type": {
-                "name": "Lissi demo PID as SD-JWT",
-                "format": "vc+sd-jwt",
-                "vct": "https://pidissuer.demo.connector.lissi.io/pid"
-            },
-            "issuer_metadata": "https://pidissuer.demo.connector.lissi.io/.well-known/openid-credential-issuer",
-            "credential_configuration_id": "pid",
-            "notes": "Lissi's own demo PID: its vct is not one of the listed credential types. It pairs only with the other lissi_pid_sdjwt row, and only in a wallet that accepts a vc+sd-jwt credential for a dc+sd-jwt request: the vct and claims match, the format identifiers do not. Minted the way www.lissi.id/demo-receive-pid does. The backend answers with a link into Lissi's own web wallet (https://wallet.lissi.io/lite?credential_offer_uri=…), so rewrite_scheme turns it into an openid-credential-offer:// link with the same query. The configuration's format is the older vc+sd-jwt identifier, while Lissi's verifier asks for dc+sd-jwt. Its authorization server lists only attest_jwt_client_auth as a token endpoint auth method while also allowing anonymous pre-authorized access; whether a wallet without an attestation is refused is unverified.",
-            "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "path": "/pid-issuance",
-                    "response_field": "redirectUrl",
-                    "rewrite_scheme": "openid-credential-offer"
-                }
-            }
-        },
-        "verana": {
-            "type": "api",
-            "base_url": "https://playground.testnet.verana.network",
-            "group": "Others",
-            "credential_type": {
-                "name": "Verandia Citizen ID as SD-JWT",
-                "format": "dc+sd-jwt",
-                "vct": "https://civil-registry.verandia.playground.testnet.verana.network/vt/vct/46"
-            },
-            "issuer_metadata": "https://civil-registry.verandia.playground.testnet.verana.network/.well-known/openid-credential-issuer/oid4vci/issuer",
-            "credential_configuration_id": "https://civil-registry.verandia.playground.testnet.verana.network/vt/schemas-46-jsc.json",
-            "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "method": "GET",
-                    "path": "/api/demo/civil-registry?format=openid4vc-sdjwt&credential=verandia-citizen-id&signer=x5c",
                     "response_field": "url"
                 }
             }
@@ -788,9 +643,9 @@
             "base_url": "https://verifier.hovi.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
             "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "path": "pensioncredential.json"
+                "pension_verification": {
+                    "type": "verification",
+                    "path": "/"
                 }
             }
         },
@@ -798,9 +653,9 @@
             "base_url": "https://verifier.procivis.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
             "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "path": "pensioncredential.json"
+                "pension_verification": {
+                    "type": "verification",
+                    "path": "/"
                 }
             }
         },
@@ -808,9 +663,9 @@
             "base_url": "https://verifier.waltid.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
             "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "path": "pensioncredential.json"
+                "pension_verification": {
+                    "type": "verification",
+                    "path": "/"
                 }
             }
         },
@@ -818,15 +673,15 @@
             "base_url": "https://verifier.paradym.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
             "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "path": "pensioncredential.json"
+                "pension_verification": {
+                    "type": "verification",
+                    "path": "/"
                 }
             }
         },
         "sphereon": {
             "base_url": "https://issuer.sphereon.pensiondemo.findy.fi",
-            "group": "Pension Credential",
+            "group": "Findynet Pensiondemo",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -837,7 +692,7 @@
         "opintotodiste_student_status_sdjwt": {
             "type": "api",
             "base_url": "https://opintotodiste.findy.fi",
-            "group": "Student status",
+            "group": "Findynet Opintotodiste",
             "credential_type": {
                 "name": "Student status as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -860,7 +715,7 @@
         "opintotodiste_openbadge_sdjwt": {
             "type": "api",
             "base_url": "https://opintotodiste.findy.fi",
-            "group": "Open badge",
+            "group": "Findynet Opintotodiste",
             "credential_type": {
                 "name": "Open Badge as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -1061,29 +916,28 @@
         },
         "eudiplo_pid_mdoc": {
             "type": "api",
-            "base_url": "https://verifier-backend.eudiw.dev",
+            "base_url": "https://playground.eudi-wallet.org",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as mDoc",
-                "format": "mso_mdoc",
-                "doctype": "eu.europa.ec.eudi.pid.1"
+                "name": "Lissi demo PID as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "https://pidissuer.demo.connector.lissi.io/pid"
             },
-            "notes": "The parcel-pickup use case asks for given_name and family_name from either a PID mDoc (eu.europa.ec.eudi.pid.1) or a German SD-JWT PID (urn:eudi:pid:de:1); only the mDoc option is one of the credential types issued here.",
+            "notes": "Lissi's own demo PID: its vct is not one of the listed credential types. It pairs only with the other lissi_pid_sdjwt row, and only in a wallet that accepts a vc+sd-jwt credential for a dc+sd-jwt request: the vct and claims match, the format identifiers do not. The www.lissi.id/demo-bank-verification use case, asking for given_name, family_name, birthdate and four address claims. The backend answers with a link into Lissi's own web wallet (https://wallet.lissi.io/lite?client_id=…&request_uri=…&request_uri_method=post), so rewrite_scheme turns it into an openid4vp:// link with the same query. Its request asks for format dc+sd-jwt, while the issuer row's configuration says vc+sd-jwt. The request is unsigned (alg none) under a redirect_uri: client id, which a strict wallet may refuse.",
             "credentials": {
                 "credential_verification": {
                     "type": "verification",
-                    "path": "/api/verify",
-                    "body": {
-                        "useCase": "parcel-pickup"
-                    },
-                    "response_field": "uri"
+                    "method": "GET",
+                    "path": "/pid-presentation/pwa-credit-card",
+                    "response_field": "redirectUrl",
+                    "rewrite_scheme": "openid4vp"
                 }
             }
         },
         "igrant_playground_pid_mdoc": {
             "type": "api",
             "base_url": "https://verifier-playground.igrant.io",
-            "group": "PID",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as mDoc",
                 "format": "mso_mdoc",
@@ -1189,29 +1043,27 @@
                 }
             }
         },
-        "eudiplo_pid_mdoc": {
+        "verana": {
             "type": "api",
-            "base_url": "https://playground.eudi-wallet.org",
-            "group": "EUDI",
+            "base_url": "https://playground.testnet.verana.network",
+            "group": "Others",
             "credential_type": {
-                "name": "Lissi demo PID as SD-JWT",
+                "name": "Verandia Citizen ID as SD-JWT",
                 "format": "dc+sd-jwt",
-                "vct": "https://pidissuer.demo.connector.lissi.io/pid"
+                "vct": "https://civil-registry.verandia.playground.testnet.verana.network/vt/vct/46"
             },
-            "notes": "Lissi's own demo PID: its vct is not one of the listed credential types. It pairs only with the other lissi_pid_sdjwt row, and only in a wallet that accepts a vc+sd-jwt credential for a dc+sd-jwt request: the vct and claims match, the format identifiers do not. The www.lissi.id/demo-bank-verification use case, asking for given_name, family_name, birthdate and four address claims. The backend answers with a link into Lissi's own web wallet (https://wallet.lissi.io/lite?client_id=…&request_uri=…&request_uri_method=post), so rewrite_scheme turns it into an openid4vp:// link with the same query. Its request asks for format dc+sd-jwt, while the issuer row's configuration says vc+sd-jwt. The request is unsigned (alg none) under a redirect_uri: client id, which a strict wallet may refuse.",
             "credentials": {
-                "credential_verification": {
+                "citizen_id_verification": {
                     "type": "verification",
                     "method": "GET",
-                    "path": "/pid-presentation/pwa-credit-card",
-                    "response_field": "redirectUrl",
-                    "rewrite_scheme": "openid4vp"
+                    "path": "/api/demo/meridian-bank?format=openid4vc-sdjwt&credential=verandia-citizen-id",
+                    "response_field": "url"
                 }
             }
         },
-        "verana": {
+        "eudi_reference_mdl": {
             "type": "api",
-            "base_url": "https://verifier-playground.igrant.io",
+            "base_url": "https://verifier-backend.eudiw.dev",
             "group": "EUDI",
             "credential_type": {
                 "name": "Driving License (mDL)",
@@ -1302,7 +1154,7 @@
         "findynet_ips": {
             "type": "api",
             "base_url": "https://ips.digicredential.eu",
-            "group": "International Patient Summary",
+            "group": "Others",
             "credential_type": {
                 "name": "International Patient Summary as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -1333,64 +1185,6 @@
             "credentials": {
                 "pension_verification": {
                     "type": "verification"
-                }
-            }
-        },
-        "hovi": {
-            "base_url": "https://verifier.hovi.pensiondemo.findy.fi",
-            "group": "Pension Credential",
-            "credentials": {
-                "pension_verification": {
-                    "type": "verification",
-                    "path": "/"
-                }
-            }
-        },
-        "procivis": {
-            "base_url": "https://verifier.procivis.pensiondemo.findy.fi",
-            "group": "Pension Credential",
-            "credentials": {
-                "pension_verification": {
-                    "type": "verification",
-                    "path": "/"
-                }
-            }
-        },
-        "waltid": {
-            "base_url": "https://verifier.waltid.pensiondemo.findy.fi",
-            "group": "Pension Credential",
-            "credentials": {
-                "pension_verification": {
-                    "type": "verification",
-                    "path": "/"
-                }
-            }
-        },
-        "paradym": {
-            "base_url": "https://verifier.paradym.pensiondemo.findy.fi",
-            "group": "Pension Credential",
-            "credentials": {
-                "pension_verification": {
-                    "type": "verification",
-                    "path": "/"
-                }
-            }
-        },
-        "verana": {
-            "type": "api",
-            "base_url": "https://playground.testnet.verana.network",
-            "group": "Others",
-            "credential_type": {
-                "name": "Verandia Citizen ID as SD-JWT",
-                "format": "dc+sd-jwt",
-                "vct": "https://civil-registry.verandia.playground.testnet.verana.network/vt/vct/46"
-            },
-            "credentials": {
-                "citizen_id_verification": {
-                    "type": "verification",
-                    "method": "GET",
-                    "path": "/api/demo/meridian-bank?format=openid4vc-sdjwt&credential=verandia-citizen-id",
-                    "response_field": "url"
                 }
             }
         }
