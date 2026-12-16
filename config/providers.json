@@ -3,7 +3,7 @@
         "authbound": {
             "type": "authbound",
             "base_url": "https://authbound.pensiondemo.findy.fi",
-            "group": "Pension demo",
+            "group": "Findynet Pensiondemo",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -13,7 +13,7 @@
         },
         "hovi": {
             "base_url": "https://issuer.hovi.pensiondemo.findy.fi",
-            "group": "Pension demo",
+            "group": "Findynet Pensiondemo",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -23,7 +23,7 @@
         },
         "procivis": {
             "base_url": "https://issuer.procivis.pensiondemo.findy.fi",
-            "group": "Pension demo",
+            "group": "Findynet Pensiondemo",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -33,7 +33,7 @@
         },
         "waltid": {
             "base_url": "https://issuer.waltid.pensiondemo.findy.fi",
-            "group": "Pension demo",
+            "group": "Findynet Pensiondemo",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -43,7 +43,7 @@
         },
         "paradym": {
             "base_url": "https://issuer.paradym.pensiondemo.findy.fi",
-            "group": "Pension demo",
+            "group": "Findynet Pensiondemo",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -53,7 +53,7 @@
         },
         "sphereon": {
             "base_url": "https://issuer.sphereon.pensiondemo.findy.fi",
-            "group": "Pension demo",
+            "group": "Findynet Pensiondemo",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -61,10 +61,63 @@
                 }
             }
         },
+        "opintotodiste_student_status_sdjwt": {
+            "type": "api",
+            "base_url": "https://opintotodiste.findy.fi",
+            "group": "Findynet Opintotodiste",
+            "credential_type": {
+                "name": "Student status as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "https://openbadge.digicredential.eu/credentials/student-status/v1/StudentStatusVCT"
+            },
+            "issuer_metadata": "https://issuer.opintotodiste.findy.fi/.well-known/openid-credential-issuer",
+            "credential_configuration_id": "StudentStatusSdJwtVc",
+            "notes": "Minted through the opintotodiste.findy.fi demo: the {{get:/demo}} body placeholder loads the sample student's Koski records into the provider's cookie session (GET /demo answers 303 to the front page, whose HTML becomes the ignored 'session' body field), then POST /credentials/<ref>/offer mints a pre-authorized offer (no tx_code, 600 s, single use) for one record. The ref is the demo's student-status record; refs were the same across demo sessions on 2026-11-15, and a stale one fails 404 'Todistetta ei löytynyt'. The token endpoint allows anonymous pre-authorized access (token_endpoint_auth_methods_supported: none). The issuer also lists an ldp_vc OpenBadgeCredential configuration, which the demo never offers.",
+            "credentials": {
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "/credentials/H7hG124VtPeyu-pFAEXgAS/offer",
+                    "body": {
+                        "session": "{{get:/demo}}"
+                    },
+                    "response_field": "offerUri"
+                }
+            }
+        },
+        "opintotodiste_openbadge_sdjwt": {
+            "type": "api",
+            "base_url": "https://opintotodiste.findy.fi",
+            "group": "Findynet Opintotodiste",
+            "credential_type": {
+                "name": "Open Badge as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "https://openbadge.digicredential.eu/credentials/v2/OpenBadgeVCT"
+            },
+            "issuer_metadata": "https://issuer.opintotodiste.findy.fi/.well-known/openid-credential-issuer",
+            "credential_configuration_id": "OpenBadgeCredentialSdJwtVc",
+            "notes": "Same demo flow as opintotodiste_student_status_sdjwt. The ref is the sample student's Matriculation Examination record; every record other than the student status is offered as OpenBadgeCredentialSdJwtVc.",
+            "credentials": {
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "/credentials/kxL64zjJRbuNAkxbfMz7DZ/offer",
+                    "body": {
+                        "session": "{{get:/demo}}"
+                    },
+                    "response_field": "offerUri"
+                }
+            }
+        },
         "eudiplo_loyalty": {
             "type": "api",
             "base_url": "https://playground.eudi-wallet.org",
             "group": "FIDES Community",
+            "credential_type": {
+                "name": "Loyalty Card as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "urn:eudi:eaa:loyalty-card:1"
+            },
+            "issuer_metadata": "https://eudiplo.eudi-wallet.org/.well-known/openid-credential-issuer/issuers/playground",
+            "credential_configuration_id": "loyalty-card",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -78,6 +131,13 @@
         "talao_pid": {
             "base_url": "https://talao.co",
             "group": "FIDES Community",
+            "credential_type": {
+                "name": "PID as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "eu.europa.ec.eudi.pid.1"
+            },
+            "issuer_metadata": "https://talao.co/.well-known/openid-credential-issuer/issuer/eyulcaatwc",
+            "credential_configuration_id": "Pid",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -88,6 +148,13 @@
         "talao_lpid": {
             "base_url": "https://talao.co",
             "group": "FIDES Community",
+            "credential_type": {
+                "name": "Legal Person Identification (LPID)",
+                "format": "vc+sd-jwt",
+                "vct": "EWC_LPID_Attestation"
+            },
+            "issuer_metadata": "https://talao.co/.well-known/openid-credential-issuer/issuer/uwbcbtilws",
+            "credential_configuration_id": "Lpid",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -99,6 +166,13 @@
             "type": "api",
             "base_url": "https://playground.testnet.verana.network",
             "group": "FIDES Community",
+            "credential_type": {
+                "name": "Verandia Citizen ID as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "https://civil-registry.verandia.playground.testnet.verana.network/vt/vct/46"
+            },
+            "issuer_metadata": "https://civil-registry.verandia.playground.testnet.verana.network/.well-known/openid-credential-issuer/oid4vci/issuer",
+            "credential_configuration_id": "https://civil-registry.verandia.playground.testnet.verana.network/vt/schemas-46-jsc.json",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -112,6 +186,13 @@
             "type": "api",
             "base_url": "https://playground.eudi-wallet.org",
             "group": "FIDES Community",
+            "credential_type": {
+                "name": "Honorary Engagement Card as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "urn:de:eaa:ehrenamtskarte:1"
+            },
+            "issuer_metadata": "https://eudiplo.eudi-wallet.org/.well-known/openid-credential-issuer/issuers/playground",
+            "credential_configuration_id": "honorary",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -125,6 +206,13 @@
         "talao_pid_ref": {
             "base_url": "https://talao.co",
             "group": "FIDES Community",
+            "credential_type": {
+                "name": "PID as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "eu.europa.ec.eudi.pid.1"
+            },
+            "issuer_metadata": "https://talao.co/.well-known/openid-credential-issuer/issuer/hrngdrpura",
+            "credential_configuration_id": "Pid",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -550,7 +638,7 @@
         "authbound": {
             "type": "authbound",
             "base_url": "https://authbound.pensiondemo.findy.fi",
-            "group": "Pension demo",
+            "group": "Findynet Pensiondemo",
             "credentials": {
                 "pension_verification": {
                     "type": "verification"
@@ -559,7 +647,7 @@
         },
         "hovi": {
             "base_url": "https://verifier.hovi.pensiondemo.findy.fi",
-            "group": "Pension demo",
+            "group": "Findynet Pensiondemo",
             "credentials": {
                 "pension_verification": {
                     "type": "verification",
@@ -569,7 +657,7 @@
         },
         "procivis": {
             "base_url": "https://verifier.procivis.pensiondemo.findy.fi",
-            "group": "Pension demo",
+            "group": "Findynet Pensiondemo",
             "credentials": {
                 "pension_verification": {
                     "type": "verification",
@@ -579,7 +667,7 @@
         },
         "waltid": {
             "base_url": "https://verifier.waltid.pensiondemo.findy.fi",
-            "group": "Pension demo",
+            "group": "Findynet Pensiondemo",
             "credentials": {
                 "pension_verification": {
                     "type": "verification",
@@ -589,7 +677,7 @@
         },
         "paradym": {
             "base_url": "https://verifier.paradym.pensiondemo.findy.fi",
-            "group": "Pension demo",
+            "group": "Findynet Pensiondemo",
             "credentials": {
                 "pension_verification": {
                     "type": "verification",
@@ -601,6 +689,11 @@
             "type": "api",
             "base_url": "https://playground.eudi-wallet.org",
             "group": "FIDES Community",
+            "credential_type": {
+                "name": "Loyalty Card as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "urn:eudi:eaa:loyalty-card:1"
+            },
             "credentials": {
                 "loyalty_verification": {
                     "type": "verification",
@@ -615,6 +708,11 @@
             "type": "api",
             "base_url": "https://verifier-backend.eudiw.dev",
             "group": "FIDES Community",
+            "credential_type": {
+                "name": "PID as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "eu.europa.ec.eudi.pid.1"
+            },
             "credentials": {
                 "pid_verification": {
                     "type": "verification",
@@ -663,6 +761,11 @@
             "type": "api",
             "base_url": "https://playground.testnet.verana.network",
             "group": "FIDES Community",
+            "credential_type": {
+                "name": "Verandia Citizen ID as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "https://civil-registry.verandia.playground.testnet.verana.network/vt/vct/46"
+            },
             "credentials": {
                 "citizen_id_verification": {
                     "type": "verification",
@@ -676,6 +779,11 @@
             "type": "api",
             "base_url": "https://verifier.multipaz.org",
             "group": "FIDES Community",
+            "credential_type": {
+                "name": "PID as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "eu.europa.ec.eudi.pid.1"
+            },
             "credentials": {
                 "pid_verification": {
                     "type": "verification",

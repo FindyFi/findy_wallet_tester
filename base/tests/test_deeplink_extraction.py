@@ -16,13 +16,17 @@ and retrying the unchanged request twice more only buries that message under two
 failures.
 """
 import json
+import urllib.parse
 from pathlib import Path
 
 import pytest
 import requests
 
-from generate_compact_report import (collection_tallies, group_agents, load_agent_groups,
-                                     render_history_by_collection, row_label, table_layout)
+from generate_compact_report import (classify_failure, collection_tallies, device_phrase,
+                                     display_state, flow_step, history_footnote,
+                                     load_agent_groups, load_agent_types, ranked,
+                                     render_history_by_collection, row_label, stage_breakdown,
+                                     stat, union_columns, visible_layout)
 from providers.api_provider import ApiDeeplinkProvider
 from providers.authbound_provider import AuthboundProvider
 from providers.factory import get_provider
@@ -498,17 +502,47 @@ def test_every_registry_entry_gets_the_provider_its_type_names(section, row, ent
 # Their request names the credential in the vendor's own terms (Hovi's playground type, the IPS
 # demo's protocol) or not at all (Lissi's issuance call takes no body; its id "pid" only appears
 # in the minted offer), so the recorded configuration id cannot be checked in it.
+# The Talao three are exempt for the same reason: their request is only a sandbox page path, and
+# the id is in the offer, not in our request.
+# eudiplo_honorary and verana are not exempt from checking, only from the plain id check: their
+# request does name the credential, in the vendor's own term, so _VENDOR_TERM pins that term to
+# the configuration id it stands for and checks it in the request in its own way.
 _ID_NOT_IN_REQUEST = {"hovi_playground_pid_mdoc", "hovi_playground_pid_sdjwt", "findynet_ips",
-                      "lissi_pid_sdjwt"}
+                      "lissi_pid_sdjwt", "talao_pid", "talao_pid_ref", "talao_lpid"}
+
+_VERANA_ID = "https://civil-registry.verandia.playground.testnet.verana.network/vt/schemas-46-jsc.json"
+# name: (configuration id the term stands for, how the request names it). "leaf" is a whole value
+# somewhere in the request; "query" is a query parameter of some URL in it.
+_VENDOR_TERM = {
+    "eudiplo_honorary": ("honorary", ("leaf", "honorary-engagement-card")),
+    "verana": (_VERANA_ID, ("query", "credential", "verandia-citizen-id")),
+}
 
 
 @pytest.mark.parametrize("name,entry",
                          [(n, e) for n, e in _REGISTRY["issuers"].items()
-                          if "credential_configuration_id" in e and n not in _ID_NOT_IN_REQUEST])
+                          if "credential_configuration_id" in e and n not in _ID_NOT_IN_REQUEST
+                          and n not in _VENDOR_TERM])
 def test_the_recorded_configuration_id_is_the_one_the_request_asks_for(name, entry):
     # The report describes the configuration named at the top level; an offer for another one
     # would make that description silently wrong.
     assert entry["credential_configuration_id"] in set(_leaves(entry["credentials"]))
+
+
+@pytest.mark.parametrize("name", list(_VENDOR_TERM))
+def test_a_vendor_term_stands_for_the_recorded_configuration_id_and_is_in_the_request(name):
+    config_id, term = _VENDOR_TERM[name]
+    entry = _REGISTRY["issuers"][name]
+    # Changing the configuration without the request, or the request without the configuration,
+    # must fail here.
+    assert entry["credential_configuration_id"] == config_id
+    leaves = set(_leaves(entry["credentials"]))
+    if term[0] == "leaf":
+        assert term[1] in leaves
+    else:
+        _, param, value = term
+        queries = [urllib.parse.parse_qs(urllib.parse.urlsplit(leaf).query) for leaf in leaves]
+        assert any(q.get(param) == [value] for q in queries)
 
 
 def _leaves(value):
@@ -551,51 +585,13 @@ def test_a_missing_registry_gives_no_groups(tmp_path):
     assert load_agent_groups(tmp_path / "missing.json") == {}
 
 
-def test_rows_split_into_groups_in_registry_order():
-    groups = {"hovi_issuer": "Pension demo", "talao_pid_issuer": "FIDES Community",
-              "waltid_issuer": "Pension demo"}
-    rows = ["hovi_issuer", "talao_pid_issuer", "waltid_issuer"]
-    assert group_agents(rows, groups) == [
-        ("Pension demo", ["hovi_issuer", "waltid_issuer"]),
-        ("FIDES Community", ["talao_pid_issuer"]),
-    ]
-
-
-def test_an_ungrouped_registry_renders_as_one_unlabelled_block():
-    assert group_agents(["a_issuer", "b_issuer"], {}) == [(None, ["a_issuer", "b_issuer"])]
-
-
 def test_a_row_missing_from_the_registry_is_kept_under_other():
     # An older run rendered today can have a provider that has since been removed.
-    assert group_agents(["hovi_issuer", "gone_issuer"], {"hovi_issuer": "Pension demo"}) == [
-        ("Pension demo", ["hovi_issuer"]), ("Other", ["gone_issuer"]),
-    ]
-
-
-def test_the_group_is_the_section_and_the_flow_sits_under_it():
-    groups = {"hovi_issuer": "Pension demo", "hovi_verifier": "Pension demo",
-              "talao_pid_issuer": "FIDES Community"}
-    layout = table_layout(["hovi_issuer", "talao_pid_issuer"], ["hovi_verifier"], groups)
-    assert layout == [
-        ("Pension demo", [("Issuers", ["hovi_issuer"], "issuance"),
-                          ("Verifiers", ["hovi_verifier"], "verification")]),
-        ("FIDES Community", [("Issuers", ["talao_pid_issuer"], "issuance")]),
-    ]
-
-
-def test_without_groups_the_flow_is_the_section():
-    assert table_layout(["a_issuer"], ["a_verifier"], {}) == [
-        ("Issuers", [(None, ["a_issuer"], "issuance")]),
-        ("Verifiers", [(None, ["a_verifier"], "verification")]),
-    ]
-
-
-def test_a_flow_with_no_rows_gets_no_heading():
-    # An issuance-only run used to render an empty "Other" section holding a bare "Verifiers".
-    assert table_layout(["hovi_issuer"], [], {"hovi_issuer": "Pension demo"}) == [
-        ("Pension demo", [("Issuers", ["hovi_issuer"], "issuance")]),
-    ]
-    assert table_layout(["a_issuer"], [], {}) == [("Issuers", [(None, ["a_issuer"], "issuance")])]
+    m = _matrix({"heidi": {"hovi_issuer": _cell("Passed"), "gone_issuer": _cell("Passed")}},
+                groups={"hovi_issuer": "Pension demo"})
+    layout = visible_layout(m)
+    assert layout[-1]["name"] == "Other"
+    assert _rows(layout[-1]) == ["gone_issuer"]
 
 
 def test_a_row_drops_its_role_because_the_heading_already_says_it():
@@ -648,7 +644,7 @@ def test_the_collection_history_shows_a_dash_where_a_collection_was_not_run():
     history = [_run("2026-09-01_22-00-00", {"hovi_issuer": "Passed"}, 1),
                _run("2026-09-02_22-00-00", {"hovi_issuer": "Passed", "talao_pid_issuer": "Passed"}, 2)]
     out = render_history_by_collection(history, "2026-09-02_22-00-00", _GROUPS)
-    assert 'title="1 of 1 FIDES Community tests passed"' in out
+    assert 'title="FIDES Community: 1/1 test cases passed"' in out
     # The first run predates the FIDES providers: a dash, not "0/0".
     assert "<td class='coll none' title='Not part of this run'>&mdash;</td>" in out
 
@@ -657,3 +653,224 @@ def test_the_collection_history_is_omitted_without_groups():
     history = [_run("2026-09-01_22-00-00", {"a_issuer": "Passed"}, 1),
                _run("2026-09-02_22-00-00", {"a_issuer": "Passed"}, 1)]
     assert render_history_by_collection(history, "2026-09-02_22-00-00", {}) == ""
+
+
+# --- what the report shows ------------------------------------------------------------------------
+# Rows with no pass are hidden, a wallet column with no pass in a collection is hidden in that
+# collection, and a block left with no rows disappears. Totals still count everything.
+
+def _cell(outcome, reason=None):
+    return {"outcome": outcome, "reason": reason}
+
+
+def _matrix(issuance, verification=None, groups=None, types=None):
+    """A matrix in collect()'s shape, from {wallet: {agent: cell}} per flow."""
+    verification = verification or {}
+    wallets = list(dict.fromkeys(list(issuance) + list(verification)))
+    return {
+        "wallets": wallets,
+        "columns": [{"key": w, "wallet": w, "variant": None, "label": w.title(),
+                     "no_report": False} for w in wallets],
+        "issuance_agents": sorted({a for cells in issuance.values() for a in cells}),
+        "verification_agents": sorted({a for cells in verification.values() for a in cells}),
+        "issuance": issuance,
+        "verification": verification,
+        "agent_groups": groups or {},
+        "agent_types": types or {},
+    }
+
+
+def _rows(collection):
+    return [agent for block in collection["blocks"] for _, agent in block["rows"]]
+
+
+def test_a_row_with_only_error_and_failed_cells_is_hidden():
+    m = _matrix({"heidi": {"good_issuer": _cell("Passed"), "bad_issuer": _cell("Failed", "rejected")},
+                 "hovi": {"good_issuer": _cell("Failed"), "bad_issuer": _cell("Error")}})
+    [coll] = visible_layout(m)
+    assert _rows(coll) == ["good_issuer"]
+    # The hidden row still counts towards the collection's total.
+    assert (coll["passed"], coll["total"]) == (1, 4)
+
+
+def test_a_wallet_with_passes_in_one_collection_only_is_hidden_in_the_other():
+    groups = {"a_issuer": "A", "b_issuer": "B"}
+    m = _matrix({"heidi": {"a_issuer": _cell("Passed"), "b_issuer": _cell("Passed")},
+                 "hovi": {"a_issuer": _cell("Passed"), "b_issuer": _cell("Failed")}}, groups=groups)
+    a, b = visible_layout(m)
+    assert (a["name"], a["columns"]) == ("A", ["heidi", "hovi"])
+    assert (b["name"], b["columns"]) == ("B", ["heidi"])
+
+
+def test_a_block_whose_rows_are_all_hidden_disappears():
+    groups = {"x_issuer": "C", "y_issuer": "C", "y_verifier": "C"}
+    types = {"x_issuer": {"name": "Loyalty", "format": "dc+sd-jwt", "vct": "loyal"},
+             "y_issuer": {"name": "PID", "format": "dc+sd-jwt", "vct": "pid"},
+             "y_verifier": {"name": "PID", "format": "dc+sd-jwt", "vct": "pid"}}
+    m = _matrix({"heidi": {"x_issuer": _cell("Failed"), "y_issuer": _cell("Passed")}},
+                {"heidi": {"y_verifier": _cell("Passed")}}, groups=groups, types=types)
+    [coll] = visible_layout(m)
+    assert [b["title"] for b in coll["blocks"]] == ["PID"]
+    assert coll["blocks"][0]["caption"] == "dc+sd-jwt · pid"
+    # Issuers before verifiers within a type.
+    assert _rows(coll) == ["y_issuer", "y_verifier"]
+
+
+def test_a_collection_with_no_passes_keeps_its_totals_but_has_no_table():
+    m = _matrix({"heidi": {"a_issuer": _cell("Failed")}}, groups={"a_issuer": "A"})
+    [coll] = visible_layout(m)
+    assert coll["blocks"] == [] and coll["columns"] == [] and coll["total"] == 1
+
+
+def test_types_with_both_sides_come_first_then_issuer_only_then_verifier_only():
+    types = {f"{n}_{r}": {"name": n.upper(), "format": "f", "vct": n}
+             for n, r in (("b", "issuer"), ("b", "verifier"), ("a", "issuer"), ("c", "verifier"))}
+    groups = {row: "G" for row in types}
+    m = _matrix({"w": {"a_issuer": _cell("Passed"), "b_issuer": _cell("Passed")}},
+                {"w": {"b_verifier": _cell("Passed"), "c_verifier": _cell("Passed")}},
+                groups=groups, types=types)
+    [coll] = visible_layout(m)
+    assert [b["title"] for b in coll["blocks"]] == ["B", "A", "C"]
+
+
+def test_timeouts_setup_failures_and_errors_are_inconclusive():
+    assert display_state(_cell("Passed")) == "pass"
+    assert display_state(_cell("Failed", "rejected")) == "fail"
+    assert display_state(_cell("Failed")) == "fail"
+    assert display_state(_cell("Failed", "processing")) == "incon"
+    assert display_state(_cell("Failed", "harness")) == "incon"
+    assert display_state(_cell("Error")) == "incon"
+    assert display_state(None) == "none"
+
+
+def test_credential_types_are_read_from_the_registry(tmp_path):
+    registry = tmp_path / "providers.json"
+    registry.write_text('{"issuers": {"t": {"credential_type": {"name": "PID", "format": "mso_mdoc",'
+                        ' "doctype": "eu.pid"}}, "plain": {}}, "verifiers": {}}')
+    assert load_agent_types(registry) == {"t_issuer": {"name": "PID", "format": "mso_mdoc",
+                                                       "doctype": "eu.pid"}}
+
+
+# --- numbers, ranking and the flow line ----------------------------------------------------------
+
+def test_stat_puts_the_rounded_percentage_before_the_fraction():
+    assert stat(54, 176) == ('<span class="stat"><span class="pct">31%</span> '
+                             '<span class="frac">54/176</span></span>')
+
+
+def test_stat_rounds_half_up_not_to_even():
+    assert "13%" in stat(1, 8)  # 12.5%
+
+
+def test_stat_shows_zero_passes_as_zero_percent():
+    out = stat(0, 10)
+    assert "0%" in out and "0/10" in out
+
+
+def test_stat_without_pct_or_without_a_total_is_the_bare_fraction():
+    assert stat(8, 10, pct=False) == '<span class="stat"><span class="frac">8/10</span></span>'
+    assert "%" not in stat(0, 0)
+
+
+def _entry(name, passed, total):
+    return {"name": name, "passed": passed, "total": total}
+
+
+def test_equal_rates_share_a_rank_and_the_next_rank_is_skipped():
+    out = ranked([_entry("a", 5, 8), _entry("b", 5, 8), _entry("c", 4, 8)])
+    assert [(r, e["name"]) for r, e in out] == [(1, "a"), (1, "b"), (3, "c")]
+
+
+def test_the_same_rate_ranks_more_passes_first_and_then_by_name():
+    out = ranked([_entry("b", 1, 2), _entry("a", 2, 4), _entry("c", 1, 2)])
+    # 2/4 has more evidence than 1/2, so they do not tie; b and c tie on rate and passes.
+    assert [(r, e["name"]) for r, e in out] == [(1, "a"), (2, "b"), (2, "c")]
+
+
+def test_a_wallet_shown_in_one_collection_is_in_the_union_and_void_in_the_other():
+    groups = {"a_issuer": "A", "b_issuer": "B"}
+    m = _matrix({"heidi": {"a_issuer": _cell("Passed"), "b_issuer": _cell("Failed")},
+                 "hovi": {"a_issuer": _cell("Failed"), "b_issuer": _cell("Passed")},
+                 "ghost": {"a_issuer": _cell("Failed"), "b_issuer": _cell("Error")}}, groups=groups)
+    layout = visible_layout(m)
+    assert union_columns(m, layout) == ["heidi", "hovi"]
+    a, b = layout
+    assert "hovi" not in a["columns"] and "hovi" in b["columns"]
+
+
+def _stage_cell(outcome, reason, stage):
+    return {"outcome": outcome, "reason": reason, "stage": stage}
+
+
+@pytest.mark.parametrize("cell,suite,step", [
+    (("open", "rejected"), "issuance", "present"),
+    (("present", "processing"), "issuance", "accept"),
+    (("present", "no_match"), "verification", "match"),
+    (("match", "no_match"), "verification", "match"),
+    (("match", "rejected"), "verification", "accept"),
+    (("", "unroutable"), "verification", "deliver"),
+    (("", "harness"), "issuance", None),
+    (("keep", "rejected"), "issuance", "keep"),
+])
+def test_a_cell_stops_one_step_after_the_furthest_step_it_reached(cell, suite, step):
+    stage, reason = cell
+    assert flow_step(_stage_cell("Failed", reason, stage), suite) == step
+
+
+# A PIN-login failure raised as "[setup]" sits under a selenium TimeoutException in the chain.
+_PIN_LOG = """
+E   selenium.common.exceptions.TimeoutException: Message:
+E   RuntimeError: PIN login failed — check 'pin' in config, or set skip_if_done=false to auto-reset (id.paradym.wallet)
+E   base.outcome.FlowFailure: [setup] PIN login failed — check 'pin' in config, or set skip_if_done=false to auto-reset (id.paradym.wallet)
+"""
+
+
+def test_a_pin_login_failure_under_a_timeout_is_harness_not_processing():
+    category, detail = classify_failure(_PIN_LOG)
+    assert category == "harness"
+    assert detail.startswith("base.outcome.FlowFailure: [setup] PIN login failed")
+
+
+def test_an_emulator_is_named_as_one_and_a_phone_by_its_model():
+    assert device_phrase({"device_name": "sdk_gphone64_arm64", "platform": "Android",
+                          "platform_version": "13"}) == "Emulator \u00b7 Android 13"
+    assert device_phrase({"device_name": "moto g24", "platform_version": "14"}) == \
+        "Phone (moto g24) \u00b7 Android 14"
+
+
+def _runs(*stamps):
+    return [{"run_ts": ts} for ts in stamps]
+
+
+def test_the_footnote_counts_earlier_runs_and_gives_their_date_range():
+    earlier = _runs(*(f"2026-07-{d:02d}_22-00-00" for d in range(1, 9)),
+                    "2026-06-29_22-00-00", "2026-09-06_22-00-00")
+    assert history_footnote([], earlier, []) == "10 earlier runs, from 29 Jun to 6 Sep 2026, are not shown."
+
+
+def test_the_footnote_for_one_earlier_run_is_singular():
+    assert history_footnote([], _runs("2026-09-06_22-00-00"), []) == \
+        "1 earlier run, on 6 Sep 2026, is not shown."
+
+
+def test_the_footnote_range_keeps_both_years_when_they_differ():
+    out = history_footnote([], _runs("2025-06-29_22-00-00", "2026-09-06_22-00-00"), [])
+    assert "from 29 Jun 2025 to 6 Sep 2026" in out
+
+
+def test_the_footnote_says_how_many_repeated_runs_are_left_out_of_the_shown_range():
+    rows = [{"entry": {"run_ts": "2026-11-25_14-39-13"}},
+            {"entry": {"run_ts": "2026-09-07_22-00-00"}}]
+    out = history_footnote(rows, [], _runs("2026-10-01_22-00-00", "2026-10-02_22-00-00"))
+    assert ("2 more runs between 7 Sep and 25 Nov 2026 are left out because they repeat the run "
+            "before them: same passes, same test cases, same wallet builds.") in out
+
+
+def test_the_stage_breakdown_places_failures_and_counts_passes_and_off_flow_cells():
+    m = _matrix({"heidi": {"a_issuer": _stage_cell("Failed", "rejected", "open"),
+                           "b_issuer": _stage_cell("Failed", "harness", ""),
+                           "c_issuer": _stage_cell("Passed", None, "keep")}})
+    data = stage_breakdown(m)["issuance"]
+    assert data["stages"]["present"]["n"] == 1
+    assert data["off_flow"] == 1
+    assert data["done"] == 1
