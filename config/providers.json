@@ -488,6 +488,68 @@
                 }
             }
         },
+        "lissi_pid_sdjwt": {
+            "type": "api",
+            "base_url": "https://ux-backend-demo.lissi.io",
+            "group": "PID",
+            "credential_type": {
+                "name": "Lissi demo PID as SD-JWT",
+                "format": "vc+sd-jwt",
+                "vct": "https://pidissuer.demo.connector.lissi.io/pid"
+            },
+            "issuer_metadata": "https://pidissuer.demo.connector.lissi.io/.well-known/openid-credential-issuer",
+            "credential_configuration_id": "pid",
+            "notes": "Lissi's own demo PID: its vct is not one of the listed credential types. It pairs only with the other lissi_pid_sdjwt row, and only in a wallet that accepts a vc+sd-jwt credential for a dc+sd-jwt request: the vct and claims match, the format identifiers do not. Minted the way www.lissi.id/demo-receive-pid does. The backend answers with a link into Lissi's own web wallet (https://wallet.lissi.io/lite?credential_offer_uri=…), so rewrite_scheme turns it into an openid-credential-offer:// link with the same query. The configuration's format is the older vc+sd-jwt identifier, while Lissi's verifier asks for dc+sd-jwt. Its authorization server lists only attest_jwt_client_auth as a token endpoint auth method while also allowing anonymous pre-authorized access; whether a wallet without an attestation is refused is unverified.",
+            "credentials": {
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "/pid-issuance",
+                    "response_field": "redirectUrl",
+                    "rewrite_scheme": "openid-credential-offer"
+                }
+            }
+        },
+        "verana": {
+            "type": "api",
+            "base_url": "https://playground.testnet.verana.network",
+            "credentials": {
+                "credential_issuance": {
+                    "type": "issuance",
+                    "method": "GET",
+                    "path": "/api/demo/civil-registry?format=openid4vc-sdjwt&credential=verandia-citizen-id&signer=x5c",
+                    "response_field": "url"
+                }
+            },
+            "group": "PID"
+        },
+        "animo_mdl": {
+            "type": "api",
+            "base_url": "https://playground.animo.id",
+            "group": "mDL",
+            "credential_type": {
+                "name": "Driving License (mDL)",
+                "format": "mso_mdoc",
+                "doctype": "org.iso.18013.5.1.mDL"
+            },
+            "issuer_metadata": "https://playground.animo.id/oid4vci/188e2459-6da8-4431-9062-2fcdac274f41/.well-known/openid-credential-issuer",
+            "credential_configuration_id": "mdl-mdoc-bdr",
+            "credentials": {
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "/api/offers/create",
+                    "body": {
+                        "credentialSupportedIds": [
+                            "mdl-mdoc-bdr"
+                        ],
+                        "authorization": "none",
+                        "requireDpop": false,
+                        "requireWalletAttestation": false,
+                        "requireKeyAttestation": false
+                    },
+                    "response_field": "credentialOffer"
+                }
+            }
+        },
         "multipaz_mdl": {
             "type": "multipaz",
             "base_url": "https://issuer.multipaz.org",
@@ -504,6 +566,82 @@
                 "credential_issuance": {
                     "type": "issuance",
                     "configuration_id": "mDL"
+                }
+            }
+        },
+        "talao_lpid": {
+            "base_url": "https://talao.co",
+            "credentials": {
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "sandbox/issuer/test_17"
+                }
+            },
+            "group": "Legal PID"
+        },
+        "animo_av_mdoc": {
+            "type": "api",
+            "base_url": "https://playground.animo.id",
+            "group": "Age Verification",
+            "credential_type": {
+                "name": "Age Verification as mDoc",
+                "format": "mso_mdoc",
+                "doctype": "eu.europa.ec.av.1"
+            },
+            "issuer_metadata": "https://playground.animo.id/oid4vci/188e2459-6da8-4431-9062-2fcdac274f41/.well-known/openid-credential-issuer",
+            "credential_configuration_id": "proof_of_age-bdr",
+            "credentials": {
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "/api/offers/create",
+                    "body": {
+                        "credentialSupportedIds": [
+                            "proof_of_age-bdr"
+                        ],
+                        "authorization": "none",
+                        "requireDpop": false,
+                        "requireWalletAttestation": false,
+                        "requireKeyAttestation": false
+                    },
+                    "response_field": "credentialOffer"
+                }
+            }
+        },
+        "igrant_playground_av_mdoc": {
+            "type": "api",
+            "base_url": "https://issuer-playground.igrant.io",
+            "group": "Age Verification",
+            "credential_type": {
+                "name": "Age Verification as mDoc",
+                "format": "mso_mdoc",
+                "doctype": "eu.europa.ec.av.1"
+            },
+            "issuer_metadata": "https://issuer-playground-service.igrant.io/.well-known/openid-credential-issuer",
+            "credential_configuration_id": "eu.europa.ec.av.1",
+            "notes": "Offers carry explicit claims: without them the playground marks the session claims_pending and issues deferred, waiting for an operator to submit claims.",
+            "credentials": {
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "/credential_offers",
+                    "body": {
+                        "credential_configuration_ids": [
+                            "eu.europa.ec.av.1"
+                        ],
+                        "grants": {
+                            "pre_authorized_code": true
+                        },
+                        "claims": {
+                            "age_over_15": true,
+                            "age_over_18": true,
+                            "age_over_21": true,
+                            "issuing_country": "FI",
+                            "expiry_date": "2030-12-31"
+                        },
+                        "require_wallet_attestation": false,
+                        "require_key_attestation": false,
+                        "url_scheme": "openid-credential-offer://"
+                    },
+                    "response_field": "credential_offer_deeplink"
                 }
             }
         },
@@ -640,8 +778,9 @@
             "base_url": "https://authbound.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
             "credentials": {
-                "pension_verification": {
-                    "type": "verification"
+                "credential_issuance": {
+                    "type": "issuance",
+                    "slug": "kael"
                 }
             }
         },
@@ -649,9 +788,9 @@
             "base_url": "https://verifier.hovi.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
             "credentials": {
-                "pension_verification": {
-                    "type": "verification",
-                    "path": "/"
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "pensioncredential.json"
                 }
             }
         },
@@ -659,9 +798,9 @@
             "base_url": "https://verifier.procivis.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
             "credentials": {
-                "pension_verification": {
-                    "type": "verification",
-                    "path": "/"
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "pensioncredential.json"
                 }
             }
         },
@@ -669,9 +808,9 @@
             "base_url": "https://verifier.waltid.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
             "credentials": {
-                "pension_verification": {
-                    "type": "verification",
-                    "path": "/"
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "pensioncredential.json"
                 }
             }
         },
@@ -679,9 +818,65 @@
             "base_url": "https://verifier.paradym.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
             "credentials": {
-                "pension_verification": {
-                    "type": "verification",
-                    "path": "/"
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "pensioncredential.json"
+                }
+            }
+        },
+        "sphereon": {
+            "base_url": "https://issuer.sphereon.pensiondemo.findy.fi",
+            "group": "Pension Credential",
+            "credentials": {
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "pensioncredential.json"
+                }
+            }
+        },
+        "opintotodiste_student_status_sdjwt": {
+            "type": "api",
+            "base_url": "https://opintotodiste.findy.fi",
+            "group": "Student status",
+            "credential_type": {
+                "name": "Student status as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "https://openbadge.digicredential.eu/credentials/student-status/v1/StudentStatusVCT"
+            },
+            "issuer_metadata": "https://issuer.opintotodiste.findy.fi/.well-known/openid-credential-issuer",
+            "credential_configuration_id": "StudentStatusSdJwtVc",
+            "notes": "Minted through the opintotodiste.findy.fi demo: the {{get:/demo}} body placeholder loads the sample student's Koski records into the provider's cookie session (GET /demo answers 303 to the front page, whose HTML becomes the ignored 'session' body field), then POST /credentials/<ref>/offer mints a pre-authorized offer (no tx_code, 600 s, single use) for one record. The ref is the demo's student-status record; refs were the same across demo sessions on 2026-11-15, and a stale one fails 404 'Todistetta ei löytynyt'. The token endpoint allows anonymous pre-authorized access (token_endpoint_auth_methods_supported: none). The issuer also lists an ldp_vc OpenBadgeCredential configuration, which the demo never offers.",
+            "credentials": {
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "/credentials/H7hG124VtPeyu-pFAEXgAS/offer",
+                    "body": {
+                        "session": "{{get:/demo}}"
+                    },
+                    "response_field": "offerUri"
+                }
+            }
+        },
+        "opintotodiste_openbadge_sdjwt": {
+            "type": "api",
+            "base_url": "https://opintotodiste.findy.fi",
+            "group": "Open badge",
+            "credential_type": {
+                "name": "Open Badge as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "https://openbadge.digicredential.eu/credentials/v2/OpenBadgeVCT"
+            },
+            "issuer_metadata": "https://issuer.opintotodiste.findy.fi/.well-known/openid-credential-issuer",
+            "credential_configuration_id": "OpenBadgeCredentialSdJwtVc",
+            "notes": "Same demo flow as opintotodiste_student_status_sdjwt. The ref is the sample student's Matriculation Examination record; every record other than the student status is offered as OpenBadgeCredentialSdJwtVc.",
+            "credentials": {
+                "credential_issuance": {
+                    "type": "issuance",
+                    "path": "/credentials/kxL64zjJRbuNAkxbfMz7DZ/offer",
+                    "body": {
+                        "session": "{{get:/demo}}"
+                    },
+                    "response_field": "offerUri"
                 }
             }
         },
@@ -864,9 +1059,159 @@
                 }
             }
         },
-        "eudi_reference_mdl": {
+        "eudiplo_pid_mdoc": {
             "type": "api",
             "base_url": "https://verifier-backend.eudiw.dev",
+            "group": "EUDI",
+            "credential_type": {
+                "name": "PID as mDoc",
+                "format": "mso_mdoc",
+                "doctype": "eu.europa.ec.eudi.pid.1"
+            },
+            "notes": "The parcel-pickup use case asks for given_name and family_name from either a PID mDoc (eu.europa.ec.eudi.pid.1) or a German SD-JWT PID (urn:eudi:pid:de:1); only the mDoc option is one of the credential types issued here.",
+            "credentials": {
+                "credential_verification": {
+                    "type": "verification",
+                    "path": "/api/verify",
+                    "body": {
+                        "useCase": "parcel-pickup"
+                    },
+                    "response_field": "uri"
+                }
+            }
+        },
+        "igrant_playground_pid_mdoc": {
+            "type": "api",
+            "base_url": "https://verifier-playground.igrant.io",
+            "group": "PID",
+            "credential_type": {
+                "name": "PID as mDoc",
+                "format": "mso_mdoc",
+                "doctype": "eu.europa.ec.eudi.pid.1"
+            },
+            "notes": "by_reference.uri, not by_value: the by-value link carries an unsigned request under an x509_hash client id, which a wallet should reject.",
+            "credentials": {
+                "credential_verification": {
+                    "type": "verification",
+                    "path": "/presentations",
+                    "body": {
+                        "dcql_query": {
+                            "credentials": [
+                                {
+                                    "id": "pid",
+                                    "format": "mso_mdoc",
+                                    "meta": {
+                                        "doctype_value": "eu.europa.ec.eudi.pid.1"
+                                    },
+                                    "claims": [
+                                        {
+                                            "path": [
+                                                "eu.europa.ec.eudi.pid.1",
+                                                "given_name"
+                                            ]
+                                        },
+                                        {
+                                            "path": [
+                                                "eu.europa.ec.eudi.pid.1",
+                                                "family_name"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    },
+                    "response_field": "by_reference.uri"
+                }
+            }
+        },
+        "igrant_playground_pid_sdjwt": {
+            "type": "api",
+            "base_url": "https://verifier-backend.eudiw.dev",
+            "group": "EUDI",
+            "credential_type": {
+                "name": "PID as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "urn:eudi:pid:1"
+            },
+            "notes": "by_reference.uri, not by_value: the by-value link carries an unsigned request under an x509_hash client id, which a wallet should reject.",
+            "credentials": {
+                "credential_verification": {
+                    "type": "verification",
+                    "path": "/presentations",
+                    "body": {
+                        "dcql_query": {
+                            "credentials": [
+                                {
+                                    "id": "pid",
+                                    "format": "dc+sd-jwt",
+                                    "meta": {
+                                        "vct_values": [
+                                            "urn:eudi:pid:1"
+                                        ]
+                                    },
+                                    "claims": [
+                                        {
+                                            "path": [
+                                                "given_name"
+                                            ]
+                                        },
+                                        {
+                                            "path": [
+                                                "family_name"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    },
+                    "response_field": "by_reference.uri"
+                }
+            }
+        },
+        "eudiplo_loyalty": {
+            "type": "api",
+            "base_url": "https://playground.eudi-wallet.org",
+            "group": "EUDI",
+            "credential_type": {
+                "name": "Loyalty Card as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "urn:eudi:eaa:loyalty-card:1"
+            },
+            "credentials": {
+                "loyalty_verification": {
+                    "type": "verification",
+                    "path": "/api/verify",
+                    "body": {
+                        "useCase": "sports-shop"
+                    }
+                }
+            }
+        },
+        "eudiplo_pid_mdoc": {
+            "type": "api",
+            "base_url": "https://playground.eudi-wallet.org",
+            "group": "EUDI",
+            "credential_type": {
+                "name": "Lissi demo PID as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "https://pidissuer.demo.connector.lissi.io/pid"
+            },
+            "notes": "Lissi's own demo PID: its vct is not one of the listed credential types. It pairs only with the other lissi_pid_sdjwt row, and only in a wallet that accepts a vc+sd-jwt credential for a dc+sd-jwt request: the vct and claims match, the format identifiers do not. The www.lissi.id/demo-bank-verification use case, asking for given_name, family_name, birthdate and four address claims. The backend answers with a link into Lissi's own web wallet (https://wallet.lissi.io/lite?client_id=…&request_uri=…&request_uri_method=post), so rewrite_scheme turns it into an openid4vp:// link with the same query. Its request asks for format dc+sd-jwt, while the issuer row's configuration says vc+sd-jwt. The request is unsigned (alg none) under a redirect_uri: client id, which a strict wallet may refuse.",
+            "credentials": {
+                "credential_verification": {
+                    "type": "verification",
+                    "method": "GET",
+                    "path": "/pid-presentation/pwa-credit-card",
+                    "response_field": "redirectUrl",
+                    "rewrite_scheme": "openid4vp"
+                }
+            }
+        },
+        "verana": {
+            "type": "api",
+            "base_url": "https://verifier-playground.igrant.io",
             "group": "EUDI",
             "credential_type": {
                 "name": "Driving License (mDL)",
@@ -914,7 +1259,7 @@
         },
         "eudi_reference_av_mdoc": {
             "type": "api",
-            "base_url": "https://verifier-backend.eudiw.dev",
+            "base_url": "https://verifier-playground.igrant.io",
             "group": "EUDI",
             "credential_type": {
                 "name": "Age Verification as mDoc",
@@ -954,140 +1299,10 @@
                 }
             }
         },
-        "eudiplo_loyalty": {
-            "type": "api",
-            "base_url": "https://playground.eudi-wallet.org",
-            "group": "EUDI",
-            "credential_type": {
-                "name": "Loyalty Card as SD-JWT",
-                "format": "dc+sd-jwt",
-                "vct": "urn:eudi:eaa:loyalty-card:1"
-            },
-            "credentials": {
-                "loyalty_verification": {
-                    "type": "verification",
-                    "path": "/api/verify",
-                    "body": {
-                        "useCase": "sports-shop"
-                    }
-                }
-            }
-        },
-        "eudiplo_pid_mdoc": {
-            "type": "api",
-            "base_url": "https://playground.eudi-wallet.org",
-            "group": "EUDI",
-            "credential_type": {
-                "name": "PID as mDoc",
-                "format": "mso_mdoc",
-                "doctype": "eu.europa.ec.eudi.pid.1"
-            },
-            "notes": "The parcel-pickup use case asks for given_name and family_name from either a PID mDoc (eu.europa.ec.eudi.pid.1) or a German SD-JWT PID (urn:eudi:pid:de:1); only the mDoc option is one of the credential types issued here.",
-            "credentials": {
-                "credential_verification": {
-                    "type": "verification",
-                    "path": "/api/verify",
-                    "body": {
-                        "useCase": "parcel-pickup"
-                    },
-                    "response_field": "uri"
-                }
-            }
-        },
-        "igrant_playground_pid_mdoc": {
-            "type": "api",
-            "base_url": "https://verifier-playground.igrant.io",
-            "group": "EUDI",
-            "credential_type": {
-                "name": "PID as mDoc",
-                "format": "mso_mdoc",
-                "doctype": "eu.europa.ec.eudi.pid.1"
-            },
-            "notes": "by_reference.uri, not by_value: the by-value link carries an unsigned request under an x509_hash client id, which a wallet should reject.",
-            "credentials": {
-                "credential_verification": {
-                    "type": "verification",
-                    "path": "/presentations",
-                    "body": {
-                        "dcql_query": {
-                            "credentials": [
-                                {
-                                    "id": "pid",
-                                    "format": "mso_mdoc",
-                                    "meta": {
-                                        "doctype_value": "eu.europa.ec.eudi.pid.1"
-                                    },
-                                    "claims": [
-                                        {
-                                            "path": [
-                                                "eu.europa.ec.eudi.pid.1",
-                                                "given_name"
-                                            ]
-                                        },
-                                        {
-                                            "path": [
-                                                "eu.europa.ec.eudi.pid.1",
-                                                "family_name"
-                                            ]
-                                        }
-                                    ]
-                                }
-                            ]
-                        }
-                    },
-                    "response_field": "by_reference.uri"
-                }
-            }
-        },
-        "igrant_playground_pid_sdjwt": {
-            "type": "api",
-            "base_url": "https://verifier-playground.igrant.io",
-            "group": "EUDI",
-            "credential_type": {
-                "name": "PID as SD-JWT",
-                "format": "dc+sd-jwt",
-                "vct": "urn:eudi:pid:1"
-            },
-            "notes": "by_reference.uri, not by_value: the by-value link carries an unsigned request under an x509_hash client id, which a wallet should reject.",
-            "credentials": {
-                "credential_verification": {
-                    "type": "verification",
-                    "path": "/presentations",
-                    "body": {
-                        "dcql_query": {
-                            "credentials": [
-                                {
-                                    "id": "pid",
-                                    "format": "dc+sd-jwt",
-                                    "meta": {
-                                        "vct_values": [
-                                            "urn:eudi:pid:1"
-                                        ]
-                                    },
-                                    "claims": [
-                                        {
-                                            "path": [
-                                                "given_name"
-                                            ]
-                                        },
-                                        {
-                                            "path": [
-                                                "family_name"
-                                            ]
-                                        }
-                                    ]
-                                }
-                            ]
-                        }
-                    },
-                    "response_field": "by_reference.uri"
-                }
-            }
-        },
         "findynet_ips": {
             "type": "api",
             "base_url": "https://ips.digicredential.eu",
-            "group": "EUDI",
+            "group": "International Patient Summary",
             "credential_type": {
                 "name": "International Patient Summary as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -1116,12 +1331,48 @@
             },
             "notes": "Lissi's own demo PID: its vct is not one of the listed credential types. It pairs only with the other lissi_pid_sdjwt row, and only in a wallet that accepts a vc+sd-jwt credential for a dc+sd-jwt request: the vct and claims match, the format identifiers do not. The www.lissi.id/demo-bank-verification use case, asking for given_name, family_name, birthdate and four address claims. The backend answers with a link into Lissi's own web wallet (https://wallet.lissi.io/lite?client_id=…&request_uri=…&request_uri_method=post), so rewrite_scheme turns it into an openid4vp:// link with the same query. Its request asks for format dc+sd-jwt, while the issuer row's configuration says vc+sd-jwt. The request is unsigned (alg none) under a redirect_uri: client id, which a strict wallet may refuse.",
             "credentials": {
-                "credential_verification": {
+                "pension_verification": {
+                    "type": "verification"
+                }
+            }
+        },
+        "hovi": {
+            "base_url": "https://verifier.hovi.pensiondemo.findy.fi",
+            "group": "Pension Credential",
+            "credentials": {
+                "pension_verification": {
                     "type": "verification",
-                    "method": "GET",
-                    "path": "/pid-presentation/pwa-credit-card",
-                    "response_field": "redirectUrl",
-                    "rewrite_scheme": "openid4vp"
+                    "path": "/"
+                }
+            }
+        },
+        "procivis": {
+            "base_url": "https://verifier.procivis.pensiondemo.findy.fi",
+            "group": "Pension Credential",
+            "credentials": {
+                "pension_verification": {
+                    "type": "verification",
+                    "path": "/"
+                }
+            }
+        },
+        "waltid": {
+            "base_url": "https://verifier.waltid.pensiondemo.findy.fi",
+            "group": "Pension Credential",
+            "credentials": {
+                "pension_verification": {
+                    "type": "verification",
+                    "path": "/"
+                }
+            }
+        },
+        "paradym": {
+            "base_url": "https://verifier.paradym.pensiondemo.findy.fi",
+            "group": "Pension Credential",
+            "credentials": {
+                "pension_verification": {
+                    "type": "verification",
+                    "path": "/"
                 }
             }
         },

@@ -121,8 +121,8 @@ def wait_for(driver, screens, ctx, *, target, timeout: float, error_before: bool
     `target` is the page's own `on_screen(driver, timeout)` — the one screen that means this
     particular step worked. Everything else is shared.
 
-    Reaching the target completes `completes` in the progress trail — the offer or request being
-    shown, for every current caller — and each answered interstitial is recorded as a step, so a
+    Reaching the target completes `completes` in the progress trail — by default `present`, the
+    offer or request being shown — and each answered interstitial is recorded as a step, so a
     failure later in the flow still says which prompts it got past. Any other screen of the
     wallet's own (its error, its spinner, its home) completes `open`: it proves the wallet was in
     front, and nothing more. A wait that saw none of those records nothing — answered prompts
