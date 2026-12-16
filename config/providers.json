@@ -109,7 +109,7 @@
         },
         "talao_pid": {
             "base_url": "https://talao.co",
-            "group": "FIDES Community",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -126,7 +126,7 @@
         },
         "talao_lpid": {
             "base_url": "https://talao.co",
-            "group": "FIDES Community",
+            "group": "EUDI",
             "credential_type": {
                 "name": "Legal Person Identification (LPID)",
                 "format": "vc+sd-jwt",
@@ -141,29 +141,9 @@
                 }
             }
         },
-        "verana": {
-            "type": "api",
-            "base_url": "https://playground.testnet.verana.network",
-            "group": "FIDES Community",
-            "credential_type": {
-                "name": "Verandia Citizen ID as SD-JWT",
-                "format": "dc+sd-jwt",
-                "vct": "https://civil-registry.verandia.playground.testnet.verana.network/vt/vct/46"
-            },
-            "issuer_metadata": "https://civil-registry.verandia.playground.testnet.verana.network/.well-known/openid-credential-issuer/oid4vci/issuer",
-            "credential_configuration_id": "https://civil-registry.verandia.playground.testnet.verana.network/vt/schemas-46-jsc.json",
-            "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "method": "GET",
-                    "path": "/api/demo/civil-registry?format=openid4vc-sdjwt&credential=verandia-citizen-id&signer=x5c",
-                    "response_field": "url"
-                }
-            }
-        },
         "talao_pid_ref": {
             "base_url": "https://talao.co",
-            "group": "FIDES Community",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -181,7 +161,7 @@
         "animo_pid_mdoc": {
             "type": "api",
             "base_url": "https://playground.animo.id",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as mDoc",
                 "format": "mso_mdoc",
@@ -209,7 +189,7 @@
         "animo_pid_sdjwt": {
             "type": "api",
             "base_url": "https://playground.animo.id",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -237,7 +217,7 @@
         "animo_mdl": {
             "type": "api",
             "base_url": "https://playground.animo.id",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "Driving License (mDL)",
                 "format": "mso_mdoc",
@@ -265,7 +245,7 @@
         "animo_av_mdoc": {
             "type": "api",
             "base_url": "https://playground.animo.id",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "Age Verification as mDoc",
                 "format": "mso_mdoc",
@@ -293,7 +273,7 @@
         "hovi_playground_pid_mdoc": {
             "type": "api",
             "base_url": "https://znobygoloqcliiyjkpgz.supabase.co",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as mDoc",
                 "format": "mso_mdoc",
@@ -318,7 +298,7 @@
         "hovi_playground_pid_sdjwt": {
             "type": "api",
             "base_url": "https://znobygoloqcliiyjkpgz.supabase.co",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -343,7 +323,7 @@
         "igrant_playground_pid_mdoc": {
             "type": "api",
             "base_url": "https://issuer-playground.igrant.io",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as mDoc",
                 "format": "mso_mdoc",
@@ -389,7 +369,7 @@
         "igrant_playground_pid_sdjwt": {
             "type": "api",
             "base_url": "https://issuer-playground.igrant.io",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -435,7 +415,7 @@
         "igrant_playground_av_mdoc": {
             "type": "api",
             "base_url": "https://issuer-playground.igrant.io",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "Age Verification as mDoc",
                 "format": "mso_mdoc",
@@ -473,7 +453,7 @@
         "multipaz_pid_mdoc": {
             "type": "multipaz",
             "base_url": "https://issuer.multipaz.org",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as mDoc",
                 "format": "mso_mdoc",
@@ -492,7 +472,7 @@
         "multipaz_pid_sdjwt": {
             "type": "multipaz",
             "base_url": "https://issuer.multipaz.org",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -511,7 +491,7 @@
         "multipaz_mdl": {
             "type": "multipaz",
             "base_url": "https://issuer.multipaz.org",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "Driving License (mDL)",
                 "format": "mso_mdoc",
@@ -530,7 +510,7 @@
         "multipaz_av_mdoc": {
             "type": "multipaz",
             "base_url": "https://issuer.multipaz.org",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "Age Verification as mDoc",
                 "format": "mso_mdoc",
@@ -549,7 +529,7 @@
         "eudiplo_loyalty": {
             "type": "api",
             "base_url": "https://playground.eudi-wallet.org",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "Loyalty Card as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -570,7 +550,7 @@
         "eudiplo_honorary": {
             "type": "api",
             "base_url": "https://playground.eudi-wallet.org",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "Honorary Engagement Card as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -591,7 +571,7 @@
         "findynet_ips": {
             "type": "api",
             "base_url": "https://ips.digicredential.eu",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "International Patient Summary as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -615,7 +595,7 @@
         "lissi_pid_sdjwt": {
             "type": "api",
             "base_url": "https://ux-backend-demo.lissi.io",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "Lissi demo PID as SD-JWT",
                 "format": "vc+sd-jwt",
@@ -630,6 +610,26 @@
                     "path": "/pid-issuance",
                     "response_field": "redirectUrl",
                     "rewrite_scheme": "openid-credential-offer"
+                }
+            }
+        },
+        "verana": {
+            "type": "api",
+            "base_url": "https://playground.testnet.verana.network",
+            "group": "Others",
+            "credential_type": {
+                "name": "Verandia Citizen ID as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "https://civil-registry.verandia.playground.testnet.verana.network/vt/vct/46"
+            },
+            "issuer_metadata": "https://civil-registry.verandia.playground.testnet.verana.network/.well-known/openid-credential-issuer/oid4vci/issuer",
+            "credential_configuration_id": "https://civil-registry.verandia.playground.testnet.verana.network/vt/schemas-46-jsc.json",
+            "credentials": {
+                "credential_issuance": {
+                    "type": "issuance",
+                    "method": "GET",
+                    "path": "/api/demo/civil-registry?format=openid4vc-sdjwt&credential=verandia-citizen-id&signer=x5c",
+                    "response_field": "url"
                 }
             }
         }
@@ -688,7 +688,7 @@
         "eudi_reference": {
             "type": "api",
             "base_url": "https://verifier-backend.eudiw.dev",
-            "group": "FIDES Community",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -738,28 +738,10 @@
                 }
             }
         },
-        "verana": {
-            "type": "api",
-            "base_url": "https://playground.testnet.verana.network",
-            "group": "FIDES Community",
-            "credential_type": {
-                "name": "Verandia Citizen ID as SD-JWT",
-                "format": "dc+sd-jwt",
-                "vct": "https://civil-registry.verandia.playground.testnet.verana.network/vt/vct/46"
-            },
-            "credentials": {
-                "citizen_id_verification": {
-                    "type": "verification",
-                    "method": "GET",
-                    "path": "/api/demo/meridian-bank?format=openid4vc-sdjwt&credential=verandia-citizen-id",
-                    "response_field": "url"
-                }
-            }
-        },
         "multipaz": {
             "type": "api",
             "base_url": "https://verifier.multipaz.org",
-            "group": "FIDES Community",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -789,7 +771,7 @@
         "eudi_reference_pid_mdoc": {
             "type": "api",
             "base_url": "https://verifier-backend.eudiw.dev",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as mDoc",
                 "format": "mso_mdoc",
@@ -837,7 +819,7 @@
         "eudi_reference_pid_sdjwt": {
             "type": "api",
             "base_url": "https://verifier-backend.eudiw.dev",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -885,7 +867,7 @@
         "eudi_reference_mdl": {
             "type": "api",
             "base_url": "https://verifier-backend.eudiw.dev",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "Driving License (mDL)",
                 "format": "mso_mdoc",
@@ -933,7 +915,7 @@
         "eudi_reference_av_mdoc": {
             "type": "api",
             "base_url": "https://verifier-backend.eudiw.dev",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "Age Verification as mDoc",
                 "format": "mso_mdoc",
@@ -975,7 +957,7 @@
         "eudiplo_loyalty": {
             "type": "api",
             "base_url": "https://playground.eudi-wallet.org",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "Loyalty Card as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -994,7 +976,7 @@
         "eudiplo_pid_mdoc": {
             "type": "api",
             "base_url": "https://playground.eudi-wallet.org",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as mDoc",
                 "format": "mso_mdoc",
@@ -1015,7 +997,7 @@
         "igrant_playground_pid_mdoc": {
             "type": "api",
             "base_url": "https://verifier-playground.igrant.io",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as mDoc",
                 "format": "mso_mdoc",
@@ -1060,7 +1042,7 @@
         "igrant_playground_pid_sdjwt": {
             "type": "api",
             "base_url": "https://verifier-playground.igrant.io",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "PID as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -1105,7 +1087,7 @@
         "findynet_ips": {
             "type": "api",
             "base_url": "https://ips.digicredential.eu",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "International Patient Summary as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -1126,7 +1108,7 @@
         "lissi_pid_sdjwt": {
             "type": "api",
             "base_url": "https://ux-backend-demo.lissi.io",
-            "group": "EUDI credentials",
+            "group": "EUDI",
             "credential_type": {
                 "name": "Lissi demo PID as SD-JWT",
                 "format": "dc+sd-jwt",
@@ -1140,6 +1122,24 @@
                     "path": "/pid-presentation/pwa-credit-card",
                     "response_field": "redirectUrl",
                     "rewrite_scheme": "openid4vp"
+                }
+            }
+        },
+        "verana": {
+            "type": "api",
+            "base_url": "https://playground.testnet.verana.network",
+            "group": "Others",
+            "credential_type": {
+                "name": "Verandia Citizen ID as SD-JWT",
+                "format": "dc+sd-jwt",
+                "vct": "https://civil-registry.verandia.playground.testnet.verana.network/vt/vct/46"
+            },
+            "credentials": {
+                "citizen_id_verification": {
+                    "type": "verification",
+                    "method": "GET",
+                    "path": "/api/demo/meridian-bank?format=openid4vc-sdjwt&credential=verandia-citizen-id",
+                    "response_field": "url"
                 }
             }
         }
