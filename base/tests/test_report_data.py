@@ -23,7 +23,19 @@ ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "status" / "wallet_report_git"
 PUBLISH = Path.home() / "gits" / "PUBLISH_findy_wallet_tester"
 PUBLISHED_HISTORY = PUBLISH / "status" / "wallet_testing_report" / ".report_history.json"
-PUBLISHED_RUN = PUBLISH / "reports" / "2026-12-15_22-00-02"
+
+
+def _newest_published_run() -> Path:
+    """The run directory of the newest run in the published history: the history keeps growing,
+    and the run table only lines up with the history when the run is its last entry."""
+    try:
+        runs = json.loads(PUBLISHED_HISTORY.read_text())["runs"]
+        return PUBLISH / "reports" / max(r["run_ts"] for r in runs)
+    except (OSError, ValueError, KeyError):
+        return PUBLISH / "reports" / "missing"
+
+
+PUBLISHED_RUN = _newest_published_run()
 
 GROUPS = {"hovi_issuer": "Pension demo", "talao_pid_issuer": "FIDES Community",
           "hovi_verifier": "Pension demo"}
@@ -126,33 +138,132 @@ def test_regenerating_a_run_replaces_only_its_own_file(tmp_path):
 
 
 # --- report.json: parity with the old counting ----------------------------------------------------
-def test_the_overview_equals_the_old_figures():
-    matrix, history, report = _report()
-    counts = old.state_counts(matrix)
-    blocked, blocked_in = old.blocked_counts(matrix)
-    kinds = old.kind_counts(matrix)
+def _in_total_cells(matrix):
+    """The cells the overall figures count, worked out here from the rule itself: the wallet
+    column passed something and the outcome is a pass, fail or error. Setup stops, Blocked and
+    hidden rows count too (user rules 2026-12-17: errors are reported openly)."""
+    run = old.ReportRun.of_matrix(matrix)
+    return run, [(flow, col, agent) for (flow, col, agent), (o, r) in run.cells.items()
+                 if col in run.columns and o in old.COUNTED_OUTCOMES]
+
+
+# --- the three verdicts: pass, fail, error ------------------------------------------------------
+@pytest.mark.parametrize("outcome, reason, kind, verdict, detail", [
+    ("Passed", None, None, "pass", "passed"),
+    ("Failed", "rejected", None, "fail", "failed"),
+    ("Failed", "not_stored", None, "fail", "failed"),
+    ("Failed", "prompt_loop", None, "fail", "failed"),
+    ("Failed", "crashed", None, "fail", "failed"),
+    ("Failed", None, None, "fail", "failed"),                    # unrecognised failure
+    ("Failed", "no_match", None, "fail", "failed"),              # it held the credential
+    ("Failed", "processing", None, "fail", "time_limit"),        # inconclusive: time limit
+    ("Error", "processing", None, "fail", "time_limit"),
+    ("Failed", "unroutable", "undelivered", "fail", "undelivered"),
+    ("Failed", "no_match", "blocked", "incon", "blocked"),       # no credential to present
+    ("Failed", "nothing_to_present", "blocked", "incon", "blocked"),
+    ("Failed", "setup", None, "error", "setup"),                 # "not counted" setup stops
+    ("Error", "setup", None, "error", "setup"),
+    ("Failed", "lost_session", None, "error", "setup"),
+    ("Error", None, None, "error", "unclassified"),              # inconclusive: unclassified
+    ("Error", "rejected", None, "error", "unclassified"),
+    ("Skipped", None, None, None, None),
+    (None, None, None, None, None),
+])
+def test_each_cell_state_maps_to_one_verdict(outcome, reason, kind, verdict, detail):
+    assert data.verdict(outcome, reason, kind) == verdict
+    assert data.detail_of(outcome, reason, kind) == detail
+    if verdict in data.BREAKDOWN:
+        assert detail in data.BREAKDOWN[verdict]
+
+
+def test_every_old_reason_has_a_verdict():
+    for reason in list(old.FAILURE_CATEGORIES) + [None]:
+        for outcome in old.COUNTED_OUTCOMES:
+            assert data.verdict(outcome, reason) in data.VERDICTS
+
+
+def test_the_total_is_passed_plus_failed_plus_errors():
+    matrix = _matrix()
+    matrix["issuance"]["heidi"]["talao_pid_issuer"] = _cell("Failed", "processing")
+    matrix["verification"]["heidi"]["hovi_verifier"] = _cell("Error", None)
+    report = data.build_report(matrix, [], [])
     ov = report["overview"]
-    total = counts["pass"] + counts["fail"] + counts["incon"] + blocked_in
-    assert (ov["passed"], ov["failed"], ov["inconclusive"], ov["total"]) == (
-        counts["pass"], counts["fail"], counts["incon"], total)
-    assert (ov["blocked"], ov["undelivered"]) == (kinds["blocked"], kinds["undelivered"])
-    assert ov["pct"] == old._pct(counts["pass"], total)
-    for coll, line in zip((c for c in old.visible_layout(matrix)), ov["collections"]):
-        assert (line["passed"], line["total"], line["not_counted"]) == (
-            coll["passed"], coll["total"], coll["uncounted"])
-        assert line["pct"] == (old._pct(coll["passed"], coll["total"]) if coll["total"] else None)
+    assert (ov["passed"], ov["failed"], ov["inconclusive"], ov["errors"], ov["total"]) == (
+        1, 1, 0, 1, 3)
+    assert ov["breakdown"] == {"fail": {"failed": 0, "time_limit": 1, "undelivered": 0},
+                               "incon": {"blocked": 0},
+                               "error": {"setup": 0, "unclassified": 1}}
+    assert sum(p["total"] for p in ov["purposes"]) == ov["total"]
+    assert sum(p["errors"] for p in ov["purposes"]) == ov["errors"]
+    for p in ov["purposes"]:
+        assert p["passed"] + p["failed"] + p["inconclusive"] + p["errors"] == p["total"]
+    # the drawn cell says its verdict next to its finer state
+    row = report["matrix"]["purposes"][0]["types"][0]["roles"][0]["rows"][0]
+    assert [(c["state"], c.get("verdict")) for c in row["cells"]] == [("pass", "pass")]
 
 
-def test_the_run_table_equals_run_figures_of_each_recorded_run():
+def test_the_overview_counts_hidden_rows_but_not_hidden_wallets():
+    """The fixture hides the talao issuer and the hovi verifier (each passed nothing) and the
+    ghost wallet (passed nothing). heidi's cells in the hidden rows count; ghost's do not."""
+    matrix, history, report = _report()
+    ov = report["overview"]
+    assert (ov["passed"], ov["failed"], ov["errors"], ov["inconclusive"], ov["total"],
+            ov["pct"]) == (1, 2, 0, 0, 3, 33)
+    assert old.state_counts(matrix)["pass"] == 1 and sum(old.state_counts(matrix).values()) == 1
+    run, cells = _in_total_cells(matrix)
+    assert ov["total"] == len(cells)
+    assert ov["passed"] == sum(run.state(*k[:2], k[2]) == "pass" for k in cells)
+    lines = {c["name"]: (c["passed"], c["total"]) for c in ov["collections"]}
+    assert lines == {"Pension demo": (1, 2), "FIDES Community": (0, 1)}
+    # the hidden rows are counted but not drawn: only hovi_issuer has a matrix row
+    rows = [row for p in report["matrix"]["purposes"] for t in p["types"]
+            for r in t["roles"] for row in r["rows"]]
+    assert [r["agent"] for r in rows] == ["hovi_issuer"]
+
+
+@pytest.mark.parametrize("switch", [False, True])
+def test_not_delivered_and_blocked_always_count(monkeypatch, switch):
+    """Not delivered is a Fail and Blocked Inconclusive, in the total whatever BLOCKED_COUNTS
+    says."""
+    monkeypatch.setattr(old, "BLOCKED_COUNTS", switch)
+    matrix = _matrix()
+    matrix["verification"]["heidi"]["hovi_verifier"] = _cell("Failed", "unroutable")
+    ov = data.build_report(matrix, [], [])["overview"]
+    assert (ov["passed"], ov["failed"], ov["errors"], ov["total"], ov["undelivered"]) == (
+        1, 2, 0, 3, 1)
+    matrix = _matrix()
+    matrix["agent_types"] = {"hovi_verifier": {"name": "other type"}}
+    ov = data.build_report(matrix, [], [])["overview"]
+    assert (ov["passed"], ov["failed"], ov["inconclusive"], ov["errors"], ov["total"],
+            ov["blocked"]) == (1, 1, 1, 0, 3, 1)
+
+
+def test_a_setup_stop_in_a_hidden_row_counts_as_an_error():
+    matrix = _matrix()
+    matrix["issuance"]["heidi"]["talao_pid_issuer"] = _cell("Failed", old.OFF_FLOW_REASONS[0])
+    run = old.ReportRun.of_matrix(matrix)
+    assert not old.counted("Failed", run.cells[("issuance", "heidi", "talao_pid_issuer")][1])
+    ov = data.build_report(matrix, [], [])["overview"]
+    assert (ov["passed"], ov["failed"], ov["errors"], ov["total"], ov["setup"]) == (
+        1, 1, 1, 3, 1)
+    # the row is hidden, so no drawn cell was stopped
+    assert ov["not_counted"] == 0
+
+
+def test_the_run_table_counts_each_recorded_run_as_the_overview_does():
     matrix, history, report = _report(_history(5))
     rows = report["history"]["run_table"]["rows"]
     assert [r["ts"] for r in rows] == [h["run_ts"] for h in reversed(history)]
     type_of = old.matrix_type_keys(matrix)
+    ov = report["overview"]
     for row, entry in zip(rows, reversed(history)):
-        figs = old.run_figures(entry, GROUPS, type_of)
-        if row["all"]:
-            assert (row["all"]["passed"], row["all"]["failed"], row["all"]["no_verdict"]) == figs["all"]
-            assert row["all"]["pct"] == old._pct(figs["all"][0], sum(figs["all"]))
+        figs = data.run_figures(entry, GROUPS, type_of)
+        drawn_only = old.run_figures(entry, GROUPS, type_of)
+        assert figs["all"] == (1, 2, 0) and drawn_only["all"] == (1, 0, 0)
+        assert (row["all"]["passed"], row["all"]["failed"], row["all"]["no_verdict"]) == figs["all"]
+        assert row["all"]["pct"] == old._pct(figs["all"][0], sum(figs["all"]))
+    # the current run's row says what the overview says
+    assert (rows[0]["all"]["passed"], rows[0]["all"]["total"]) == (ov["passed"], ov["total"])
 
 
 def test_the_run_table_lists_only_the_limit_newest_runs(monkeypatch):
@@ -206,6 +317,37 @@ def test_the_synthetic_page_renders_from_the_data_alone(tmp_path):
     assert done.returncode == 0, done.stderr
     page = (tmp_path / "out" / "index.html").read_text()
     assert "Wallet interoperability" in page and "ghost" not in page.lower()
+    # the overall figure is in both views: a right-hand block in Summary, the headline in
+    # Detailed; no Passed column
+    assert '<div class="score summary-only"><p class="score-figure">1 / 3</p>' in page
+    assert '<p class="headline detail-only"><span class="figure">1 / 3</span>' in page
+    assert 'class="rt' not in page and "m-total" not in page
+
+
+@needs_site
+def test_the_summary_shows_three_verdicts_and_the_error_count(tmp_path):
+    """Summary: a key of exactly Pass, Fail, Inconclusive, Error; each cell's mark is its verdict
+    with a short tooltip; the error count under the figure. Detailed keeps the finer state and
+    splits the total into the four."""
+    matrix = _matrix()
+    matrix["agent_types"] = {"hovi_verifier": {"name": "other type"}}      # Blocked: Inconclusive
+    matrix["issuance"]["heidi"]["talao_pid_issuer"] = _cell("Error", "setup")
+    matrix["issuance"]["heidi"]["hovi_issuer"] = _cell("Passed")
+    report = data.build_report(matrix, [], [])
+    (tmp_path / "report.json").write_text(json.dumps(report))
+    done = subprocess.run([sys.executable, str(SITE / "render.py"), "--data", str(tmp_path),
+                           "--out", str(tmp_path / "out"), "--site", str(SITE)],
+                          capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    page = (tmp_path / "out" / "index.html").read_text()
+    key = page.split('<ul class="key-line summary-only">', 1)[1].split("</ul>", 1)[0]
+    assert key.count("<li") == 4
+    assert [t for t in ("Pass", "Fail", "Inconclusive", "Error") if f"</span>{t}</li>" in key] == [
+        "Pass", "Fail", "Inconclusive", "Error"]
+    assert '<p class="score-errors">1 error outside the tested systems</p>' in page
+    assert '<p class="split">1 passed · 0 failed · 1 inconclusive · 1 error</p>' in page
+    assert 'class="cv summary-only" title="Pass"' in page
+    assert 'class="g g-error"' in page
 
 
 real = pytest.mark.skipif(not (PUBLISHED_HISTORY.exists() and PUBLISHED_RUN.exists()),
@@ -214,11 +356,12 @@ real = pytest.mark.skipif(not (PUBLISHED_HISTORY.exists() and PUBLISHED_RUN.exis
 
 @real
 def test_golden_parity_on_the_published_run_and_history(tmp_path):
-    """Every figure of report.json equals the old generator's for the 15 Dec 2026 run."""
+    """Every figure of report.json equals the old generator's for the newest published run,
+    counted with the registry attached (exact Blocked key) on both sides."""
     entries = json.loads(PUBLISHED_HISTORY.read_text())["runs"]
     data.import_history(PUBLISHED_HISTORY, tmp_path)
     history = data.load_runs(tmp_path / "data" / "runs")
-    matrix = old.collect(PUBLISHED_RUN)
+    matrix = data.attach_registry(old.collect(PUBLISHED_RUN))
     old.annotate_changes(matrix, old.previous_run(history, matrix["run_ts"]))
     record = data.run_record(matrix, "import")
     history = [h for h in history if h["run_ts"] != record["run_ts"]] + [record]
@@ -227,17 +370,26 @@ def test_golden_parity_on_the_published_run_and_history(tmp_path):
     counts = old.state_counts(matrix)
     _, blocked_in = old.blocked_counts(matrix)
     ov = report["overview"]
+    run, cells = _in_total_cells(matrix)
+    hidden = [k for k in cells if (k[0], k[2]) not in run.rows]
+    # the drawn figure plus the hidden rows' cells and the drawn setup stops: nothing else changed
     assert ov["passed"] == counts["pass"]
-    assert ov["total"] == sum(counts.values()) + blocked_in
-    layout = old.visible_layout(matrix)
-    assert [(c["passed"], c["total"]) for c in ov["collections"]] == [
-        (c["passed"], c["total"]) for c in layout if c["blocks"]] or len(ov["collections"]) == len(layout)
+    drawn_figure = sum(counts.values()) + blocked_in
+    assert ov["total"] == drawn_figure + len(hidden) + ov["not_counted"] == len(cells)
+    assert ov["passed"] + ov["failed"] + ov["inconclusive"] + ov["errors"] == ov["total"]
+    field = {"fail": "failed", "incon": "inconclusive", "error": "errors"}
+    for verdict, parts in ov["breakdown"].items():
+        assert sum(parts.values()) == ov[field[verdict]]
+    assert sum(c["total"] for c in ov["collections"]) == ov["total"]
     type_of = old.matrix_type_keys(matrix)
     groups = matrix["agent_groups"]
-    for row, entry in zip(report["history"]["run_table"]["rows"], reversed(history)):
-        figs = old.run_figures(entry, groups, type_of)
+    rows = report["history"]["run_table"]["rows"]
+    for row, entry in zip(rows, reversed(history)):
+        figs = data.run_figures(entry, groups, type_of)
         if row["all"]:
             assert (row["all"]["passed"], row["all"]["failed"], row["all"]["no_verdict"]) == figs["all"]
+            assert sum(figs["all"]) >= sum(old.run_figures(entry, groups, type_of)["all"])
+    assert (rows[0]["all"]["passed"], rows[0]["all"]["total"]) == (ov["passed"], ov["total"])
     # the imported cells equal the source, byte for byte as data
     assert len(entries) == 30
     for entry in entries:
@@ -288,7 +440,7 @@ def test_the_prose_check_catches_a_sentence():
 def test_report_json_of_the_published_run_holds_no_prose(tmp_path):
     data.import_history(PUBLISHED_HISTORY, tmp_path)
     history = data.load_runs(tmp_path / "data" / "runs")
-    matrix = old.collect(PUBLISHED_RUN)
+    matrix = data.attach_registry(old.collect(PUBLISHED_RUN))
     old.annotate_changes(matrix, old.previous_run(history, matrix["run_ts"]))
     record = data.run_record(matrix, "import")
     history = [h for h in history if h["run_ts"] != record["run_ts"]] + [record]
@@ -301,7 +453,7 @@ def test_report_json_of_the_published_run_holds_no_prose(tmp_path):
 def _published_report(tmp_path):
     data.import_history(PUBLISHED_HISTORY, tmp_path)
     history = data.load_runs(tmp_path / "data" / "runs")
-    matrix = old.collect(PUBLISHED_RUN)
+    matrix = data.attach_registry(old.collect(PUBLISHED_RUN))
     old.annotate_changes(matrix, old.previous_run(history, matrix["run_ts"]))
     record = data.run_record(matrix, "import")
     history = [h for h in history if h["run_ts"] != record["run_ts"]] + [record]
@@ -310,37 +462,50 @@ def _published_report(tmp_path):
 
 # --- figure parity: every number and state of report.json is the old generator's -------------------
 @real
-def test_every_cell_state_and_row_total_equals_the_old_figures(tmp_path):
+def test_every_cell_state_and_purpose_figure_equals_the_rule(tmp_path):
     matrix, history, report = _published_report(tmp_path)
     run = old.ReportRun.of_matrix(matrix)
     layout = old.visible_layout(matrix)
     shown = old.shown_cells(layout)
     keys = old.union_columns(matrix, layout)
     cells = 0
-    for coll, view in zip([c for c in layout if c["blocks"]], report["matrix"]["collections"]):
-        assert (view["passed"], view["total"], view["not_counted"]) == (
-            coll["passed"], coll["total"], coll["uncounted"])
-        for block, bview in zip(coll["blocks"], view["blocks"]):
-            assert [(r["flow"], r["agent"]) for r in bview["rows"]] == block["rows"]
-            for (flow, agent), row in zip(block["rows"], bview["rows"]):
-                counted = [c for col, c in old._row_cells(matrix, flow, agent).items()
-                           if old.in_report(run, flow, agent, col)]
-                assert (row["passed"], row["total"]) == (sum(old._passed(c) for c in counted),
-                                                         len(counted))
-                for col, cell in zip(keys, row["cells"]):
-                    raw = (matrix[flow].get(col) or {}).get(agent)
-                    blocked = run.blocked.get((flow, col, agent))
-                    kind = run.kind.get((flow, col, agent), "blocked")
-                    state = old.display_state(raw, kind if blocked is not None else False)
-                    if state != "none" and old._uncounted(raw):
-                        state = "uncounted"
-                    assert cell["state"] == state
-                    if state != "none":
-                        assert cell["reason"] == (raw.get("reason") if state not in
-                                                  ("blocked", "undelivered") else None)
-                        assert cell["change"] == (raw.get("change") if raw.get("change")
-                                                  in old.CHANGES else None)
-                    cells += 1
+    shown_rows = {row for coll in layout for block in coll["blocks"] for row in block["rows"]}
+    seen = []
+    ov = report["overview"]
+    # A purpose counts every row of it, hidden ones too; a purpose with no shown row has no line,
+    # so the purposes add up to at most the overview.
+    registry = matrix["agent_registry"]
+    _, in_total = _in_total_cells(matrix)
+
+    def purpose_of(agent):
+        entry = registry.get(agent) or {}
+        return entry["purpose"] if entry.get("name") else data.OTHER_PURPOSE
+    assert sum(p["total"] for p in report["matrix"]["purposes"]) <= ov["total"]
+    for purpose in report["matrix"]["purposes"]:
+        rows = [row for t in purpose["types"] for r in t["roles"] for row in r["rows"]]
+        mine = [k for k in in_total if purpose_of(k[2]) == purpose["key"]]
+        assert purpose["total"] == len(mine)
+        assert purpose["passed"] == sum(run.state(f, c, a) == "pass" for f, c, a in mine)
+        for row in rows:
+            flow, agent = row["flow"], row["agent"]
+            seen.append((flow, agent))
+            assert "passed" not in row and "total" not in row   # no Passed column
+            for col, cell in zip(keys, row["cells"]):
+                raw = (matrix[flow].get(col) or {}).get(agent)
+                blocked = run.blocked.get((flow, col, agent))
+                kind = run.kind.get((flow, col, agent), "blocked")
+                state = old.display_state(raw, kind if blocked is not None else False)
+                if state != "none" and old._uncounted(raw):
+                    state = "uncounted"
+                assert cell["state"] == state
+                if state != "none":
+                    assert cell["reason"] == (raw.get("reason") if state not in
+                                              ("blocked", "undelivered") else None)
+                    assert cell["change"] == (raw.get("change") if raw.get("change")
+                                              in old.CHANGES else None)
+                cells += 1
+    # every shown row sits in exactly one purpose
+    assert sorted(seen) == sorted(shown_rows)
     assert cells > 100
     counts = old.shown_reason_counts(matrix, shown)
     assert {e["key"]: e["count"] for e in report["matrix"]["key"]["reasons"]} == {
@@ -403,7 +568,7 @@ def _renderer():
 
 
 def _first_cell(report):
-    return report["matrix"]["collections"][0]["blocks"][0]["rows"][0]["cells"][0]
+    return report["matrix"]["purposes"][0]["types"][0]["roles"][0]["rows"][0]["cells"][0]
 
 
 def _failing(report, reason="rejected"):
@@ -483,3 +648,90 @@ def test_the_published_run_renders_and_every_code_has_text(tmp_path):
     page = render.render_page(report, json.loads((SITE / "content" / "info.json").read_text()),
                               SITE)
     assert "Did not pass in this run" in page and "Framework or setup" not in page
+
+
+# --- iter-5: the matrix grouped by purpose -> credential type -> issuer / verifier ----------------
+def _reg(label, purpose=None, name=None, fmt=None, ident=None):
+    return {"label": label, "purpose": purpose, "name": name, "format": fmt,
+            "family": data.format_family(fmt), "id": ident}
+
+
+def _purpose_matrix():
+    P = "https://pidissuer.demo.connector.lissi.io/pid"
+    registry = {
+        "lissi_issuer": _reg("Lissi", "identity", "PID", "vc+sd-jwt", P),
+        "animo_issuer": _reg("Animo", "identity", "PID", "dc+sd-jwt", "urn:eudi:pid:1"),
+        "animo_mdoc_issuer": _reg("Animo", "identity", "PID", "mso_mdoc", "eu.europa.ec.eudi.pid.1"),
+        "ref_verifier": _reg("EUDI Reference", "identity", "PID", "dc+sd-jwt", "urn:eudi:pid:1"),
+        "hovi_issuer": _reg("Hovi", "pension", "Pension credential", "dc+sd-jwt", "v3"),
+        "plain_issuer": _reg(None),
+    }
+    ok, nomatch = _cell("Passed"), _cell("Failed", "no_match")
+    issuance = {"heidi": {"lissi_issuer": ok, "animo_issuer": _cell("Failed", "rejected"),
+                          "animo_mdoc_issuer": ok, "hovi_issuer": ok, "plain_issuer": ok},
+                "paradym": {"lissi_issuer": ok, "animo_issuer": ok, "animo_mdoc_issuer": ok,
+                            "hovi_issuer": ok, "plain_issuer": ok}}
+    verification = {"heidi": {"ref_verifier": nomatch}, "paradym": {"ref_verifier": ok}}
+    wallets = ["heidi", "paradym"]
+    m = {"run_ts": "2026-12-16_22-00-00", "wallets": wallets,
+         "columns": [{"key": w, "wallet": w, "variant": None, "label": w.title(),
+                      "no_report": False} for w in wallets],
+         "issuance_agents": sorted(issuance["heidi"]), "verification_agents": ["ref_verifier"],
+         "issuance": issuance, "verification": verification,
+         "agent_groups": {}, "agent_types": {}, "wallet_info": {},
+         "totals": {}, "reason_counts": {}, "flaky_cells": 0, "no_report": []}
+    return data.attach_registry(m, registry)
+
+
+def test_the_matrix_groups_rows_by_purpose_then_type_then_role():
+    report = data.build_report(_purpose_matrix(), [], [])
+    purposes = report["matrix"]["purposes"]
+    assert "collections" not in report["matrix"]
+    assert [p["key"] for p in purposes] == ["identity", "pension", "other"]
+    identity = purposes[0]
+    assert [t["key"] for t in identity["types"]] == ["PID/sd-jwt", "PID/mdoc"]  # both roles first
+    sdjwt = identity["types"][0]
+    assert [r["role"] for r in sdjwt["roles"]] == ["issuer", "verifier"]
+    # Lissi's vc+sd-jwt PID sits with the other SD-JWT PIDs; rows alphabetical by name
+    assert [row["label"] for row in sdjwt["roles"][0]["rows"]] == ["Animo", "Lissi"]
+    assert sdjwt["format"] == "sd-jwt" and len(sdjwt["ids"]) == 2
+    other = purposes[2]["types"]
+    assert [(t["key"], t["name"]) for t in other] == [("untyped", None)]
+    assert sum(p["total"] for p in purposes) == report["overview"]["total"]
+    assert sum(p["passed"] for p in purposes) == report["overview"]["passed"]
+
+
+def test_blocked_compares_the_exact_credential_not_the_type_name():
+    """Heidi holds Lissi's PID (another vct) and the mDoc PID, not urn:eudi:pid:1 as SD-JWT: the
+    reference verifier's "no match" there is Blocked, though a "PID" issuance passed."""
+    report = data.build_report(_purpose_matrix(), [], [])
+    verifier = report["matrix"]["purposes"][0]["types"][0]["roles"][1]["rows"][0]
+    heidi = verifier["cells"][0]
+    assert heidi["state"] == "blocked"
+    assert heidi["blocked_type"] == {"key": "sd-jwt urn:eudi:pid:1", "typed": True,
+                                     "name": "PID", "format": "sd-jwt"}
+
+
+# --- offer_delivery: how the offer reaches the wallet ---------------------------------------------
+def test_every_matrix_row_carries_offer_delivery():
+    _, _, report = _report()
+    rows = [r for p in report["matrix"]["purposes"] for t in p["types"]
+            for role in t["roles"] for r in role["rows"]]
+    assert rows and all("offer_delivery" in r for r in rows)
+
+
+def test_load_registry_carries_offer_delivery(tmp_path):
+    f = tmp_path / "providers.json"
+    f.write_text(json.dumps({"issuers": {"a": {"name": "A", "offer_delivery": "by_reference"},
+                                         "b": {"name": "B"}}}))
+    reg = data.load_registry(f)
+    assert reg["a_issuer"]["offer_delivery"] == "by_reference"
+    assert reg["b_issuer"]["offer_delivery"] is None
+
+
+def test_providers_json_offer_delivery_values():
+    reg = json.loads((Path(__file__).resolve().parents[2] / "config" / "providers.json").read_text())
+    got = {n: e["offer_delivery"] for s in ("issuers", "verifiers")
+           for n, e in reg[s].items() if "offer_delivery" in e}
+    assert got == {"talao_pid": "by_value", "talao_pid_ref": "by_reference"}
+    assert set(got.values()) <= {"by_value", "by_reference"}

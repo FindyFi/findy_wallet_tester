@@ -496,6 +496,20 @@ def test_every_registry_entry_gets_the_provider_its_type_names(section, row, ent
     assert type(get_provider({"test_cases": {row: entry}}, row)) is _PROVIDER_CLASSES[entry.get("type")]
 
 
+# The section names the row's role (sphereon_verifier), the credential's type names the flow it
+# runs. An issuer entry pasted under "verifiers" ran an issuance and published it as a verifier
+# row. Merge a65b7a8 did exactly that with sphereon and the two Opintotodiste issuers, and swapped
+# the authbound verifier's pension_verification for Authbound's issuance.
+_FLOW_OF = {"issuers": "issuance", "verifiers": "verification"}
+
+
+@pytest.mark.parametrize("section,row,entry", list(_entries()), ids=[row for _, row, _ in _entries()])
+def test_every_credential_runs_the_flow_its_section_names(section, row, entry):
+    assert entry["credentials"]
+    assert {name: c.get("type") for name, c in entry["credentials"].items()} == \
+        {name: _FLOW_OF[section] for name in entry["credentials"]}
+
+
 # Their request names the credential in the vendor's own terms (Hovi's playground type, the IPS
 # demo's protocol) or not at all (Lissi's issuance call takes no body; its id "pid" only appears
 # in the minted offer), so the recorded configuration id cannot be checked in it.
@@ -505,9 +519,12 @@ def test_every_registry_entry_gets_the_provider_its_type_names(section, row, ent
 # eudiplo_honorary and verana are not exempt from checking, only from the plain id check: their
 # request does name the credential, in the vendor's own term, so _VENDOR_TERM pins that term to
 # the configuration id it stands for and checks it in the request in its own way.
+# The Pension demo four are exempt too: the request is the demo site's pensioncredential.json
+# (or Authbound's slug), and the configuration id is only in the offer the demo mints.
 _ID_NOT_IN_REQUEST = {"hovi_playground_pid_mdoc", "hovi_playground_pid_sdjwt", "findynet_ips",
                       "lissi_pid_sdjwt", "talao_pid", "talao_pid_ref", "talao_lpid",
-                      "opintotodiste_student_status_sdjwt", "opintotodiste_openbadge_sdjwt"}
+                      "opintotodiste_student_status_sdjwt", "opintotodiste_openbadge_sdjwt",
+                      "authbound", "hovi", "procivis", "paradym"}
 
 _VERANA_ID = "https://civil-registry.verandia.playground.testnet.verana.network/vt/schemas-46-jsc.json"
 # name: (configuration id the term stands for, how the request names it). "leaf" is a whole value
@@ -566,6 +583,45 @@ def test_a_credential_typed_entry_carries_its_reporting_identity(section, row, e
     if section == "issuers":
         assert entry["issuer_metadata"].startswith("https://") and "/.well-known/openid-credential-issuer" in entry["issuer_metadata"]
         assert entry["credential_configuration_id"]
+
+
+# The report groups rows by credential_type.purpose -> credential type (name + format family) ->
+# issuer / verifier, and names each row by the entry's `name` (generate_report_data.py).
+_PURPOSES = {"identity", "age", "driving", "education", "pension", "health", "membership"}
+_FAMILY = {"dc+sd-jwt": "sd-jwt", "vc+sd-jwt": "sd-jwt", "mso_mdoc": "mdoc"}
+
+
+@pytest.mark.parametrize("section,row,entry",
+                         [e for e in _entries() if "credential_type" in e[2]],
+                         ids=[row for _, row, entry in _entries() if "credential_type" in entry])
+def test_a_typed_entry_names_a_known_purpose_and_a_type_name_without_its_format(section, row,
+                                                                                entry):
+    ctype = entry["credential_type"]
+    assert ctype.get("purpose") in _PURPOSES
+    # The format is shown from `format`; a name that repeats it would read "PID as SD-JWT as SD-JWT".
+    assert " as " not in ctype["name"]
+
+
+def test_each_named_row_is_unique_within_its_type_and_role():
+    seen = {}
+    for section, row, entry in _entries():
+        ctype = entry.get("credential_type")
+        if not ctype or not entry.get("name"):
+            continue
+        key = (ctype.get("purpose"), ctype["name"], _FAMILY.get(ctype["format"]), section,
+               entry["name"])
+        assert key not in seen, f"{row} and {seen[key]} would show as the same row"
+        seen[key] = row
+
+
+def test_one_credential_type_has_one_purpose():
+    purposes = {}
+    for _, row, entry in _entries():
+        ctype = entry.get("credential_type")
+        if ctype:
+            purposes.setdefault((ctype["name"], _FAMILY.get(ctype["format"])), set()).add(
+                ctype.get("purpose"))
+    assert {k: v for k, v in purposes.items() if len(v) > 1} == {}
 
 
 # --- report grouping ------------------------------------------------------------------------------
