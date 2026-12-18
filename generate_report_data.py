@@ -64,7 +64,6 @@ from generate_report import (
     annotate_changes,
     bar_step,
     blocked_counts,
-    chart_runs,
     chart_selection,
     collect,
     display_name,
@@ -218,35 +217,45 @@ sentence: states, reasons, stages, changes and flows are codes, devices and buil
 overview, matrix, devices, flow, changes. Shape, field by field:
 
 overview (without "dropped", which the history part adds)
-  passed, total, pct (None without a total), failed, inconclusive
-  blocked, undelivered     drawn Blocked / Not delivered cells (named in the split)
-  not_counted              drawn cells the testing side stopped
+  passed, failed, inconclusive, errors  by verdict (verdict(): pass / fail / incon / error) over the cells in_total()
+                           counts, so hidden issuer / verifier rows count too (not hidden wallets)
+  total, pct               total = passed + failed + inconclusive + errors; pct None without one
+  inconclusive             the Inconclusive verdict: Blocked cells (no credential to present)
+  breakdown                {"fail": {failed, time_limit, undelivered}, "incon": {blocked},
+                           "error": {setup, unclassified}}: the finer states under each verdict
+  blocked, undelivered, setup  Blocked / Not delivered / setup-stop cells among the counted ones
+  not_counted              drawn cells the testing side stopped (each also among the errors)
+  purposes                 [{key, passed, failed, inconclusive, errors, total, pct}] per purpose
   outage                   None or {errors, ran}
   collections              one per collection of the run: {key, name, anchor (None when it has
-                           no shown rows), has_rows, passed, total, pct (None without a total),
-                           not_counted}
+                           no shown rows), has_rows, passed, failed, errors, total (in_total), pct
+                           (None without a total), not_counted}
   version_support          None (placeholder)
 
 matrix
   empty     None, "no_tests" (the run has no issuance or verification test) or "no_pass" (no
-            wallet passed anything); then columns/collections are empty
+            wallet passed anything); then columns/purposes are empty
   columns   [{key, wallet, label, name, variant, icon, build, support, tip}]
               icon    {candidates, initials, hue}
               build   None or {main, code}: version name and build number, each None if unknown
               device  {kind: "emulator" | "phone" | None, model (phone only), platform, version}
               tip     {label, no_report, build (as above or None), package, device (as above
                       or None), updated ({from, to} or None), update_available}
-  collections  [{key, name, anchor, typed, other_caption, passed, total, pct, not_counted,
-                 blocks: [{title (credential type name; None for a block by role), typed, flow
-                 (of its first row), formats ([[format, type id], ...]), rows: [{flow, agent,
-                 label, full_label, icon, passed, total, cells}]}]}]
+  purposes  [{key (purpose code; "other" for untyped rows), anchor, passed, total, pct, inconclusive, errors,
+               not_counted, types: [{key ("<name>/<family>" or "untyped"), name (credential type
+               name; None untyped), format (family code "sd-jwt" | "mdoc" | raw), ids
+               ([[format, vct|doctype], ...]), roles: [{role ("issuer" | "verifier"),
+               rows: [{flow, agent, label, full_label, icon, cells}]}]}]
+              (no per-row passed / total since 2026-12-17: the page has no Passed column)
               cells: one per column, same order. A cell is {state} for "none", else
-                {state, reason (the failure category code, None for blocked/undelivered/pass),
+                {state, verdict ("pass" | "fail" | "incon" | "error", or None for a skipped cell; the
+                Summary draws only this), reason (the failure category code, None for blocked/undelivered/pass),
                 detail (the wallet's own error text), reached (the flow stage key it got as far
                 as), steps (n recorded), flaky, attempts, earlier_attempts, change,
                 previous_reason (category code, change "reason" only), blocked_type ({key,
-                typed}, blocked only)}
-  key       {show_blocked, show_not_counted, change_since (compared run ts or None),
+                typed, name, format}: the missing credential's type name and format family when
+                typed, else key = the row's collection; blocked only)}
+  key       {show_blocked, show_not_counted, show_none, change_since (compared run ts or None),
              reasons: [{key, count}] in display order, "blocked" after "nothing_to_present"}
   fit       {desktop, mobile}
 
@@ -273,38 +282,176 @@ changes   None (no compared run), or
 # ---------------------------------------------------------------------------
 
 
+# What the overall figures count (user rules 2026-12-17, four verdicts; supersedes the iter-5
+# follow-up rule). Every test case of the shown wallets counts, Errors included: issuer and verifier
+# rows the matrix hides for passing nothing, Blocked and Not delivered cells and test cases stopped
+# by the test setup. Each counted cell has one verdict (verdict()): pass, fail, incon or error, and
+# total = the sum of the four. Still left out: wallets that passed nothing (their columns).
+# old.BLOCKED_COUNTS no longer applies here: a Blocked cell is Inconclusive and always counts. The cell
+# states, the reason key and the flow line keep the finer states.
+
+VERDICTS = ("pass", "fail", "incon", "error")
+# The finer state under each verdict, as the Detailed overview names them.
+BREAKDOWN = {"fail": ("failed", "time_limit", "undelivered"),
+             "incon": ("blocked",),
+             "error": ("setup", "unclassified")}
+
+
+def verdict(outcome: Optional[str], reason: Optional[str],
+            kind: Optional[str] = None) -> Optional[str]:
+    """The Summary's verdict of one test case: "pass", "fail", "incon", "error", or None for a
+    cell that holds no result (skipped or not tested). User rules 2026-12-17:
+
+      pass   the test case completed successfully (Passed)
+      fail   it failed at some point in the tested systems: every Failed category, a time-limit
+             inconclusive (reason "processing": no success or error before the time limit, as
+             Failed or Error) and Not delivered (kind "undelivered": Android routed the link to
+             no wallet)
+      incon  inconclusive, no credential to present: Blocked (kind "blocked": the wallet held
+             no credential, because its issuance failed in this run). Not the testing system's
+             fault, so not an error, and no verdict on the verifier either
+      error  an error outside the tested systems: a setup stop (reason in OFF_FLOW_REASONS:
+             missing configuration, a PIN prompt, a lost device session) and an unclassified
+             error (outcome Error with any other reason, or none: the test raised outside the
+             wallet flow's checks)
+
+    `kind` is ReportRun.kind for the cell ("blocked" / "undelivered" / None)."""
+    if outcome == "Passed":
+        return "pass"
+    if outcome not in old.COUNTED_OUTCOMES:
+        return None
+    if reason in OFF_FLOW_REASONS:
+        return "error"
+    if kind == "blocked":
+        return "incon"
+    if kind == "undelivered" or reason == "processing" or outcome == "Failed":
+        return "fail"
+    return "error"
+
+
+def detail_of(outcome: Optional[str], reason: Optional[str],
+              kind: Optional[str] = None) -> Optional[str]:
+    """The finer state under the verdict (a BREAKDOWN entry), "passed" for a pass, None for no
+    result."""
+    v = verdict(outcome, reason, kind)
+    if v is None:
+        return None
+    if v == "pass":
+        return "passed"
+    if v == "fail":
+        return ("undelivered" if kind == "undelivered" else
+                "time_limit" if reason == "processing" else "failed")
+    if v == "incon":
+        return "blocked"
+    return "setup" if reason in OFF_FLOW_REASONS else "unclassified"
+
+
+def run_verdict(run: ReportRun, flow: str, col: str, agent: str) -> Optional[str]:
+    outcome, reason = run.cells.get((flow, col, agent), (None, None))
+    return verdict(outcome, reason, run.kind.get((flow, col, agent)))
+
+
+def in_total(run: ReportRun, flow: str, agent: str, column: str) -> bool:
+    """Whether the cell counts in the overall figures (overview, collection and purpose figures,
+    history bars and run table): its wallet column is shown, and it has a verdict. Unlike
+    in_report() its row need not be shown."""
+    return column in run.columns and run_verdict(run, flow, column, agent) is not None
+
+
+def total_counts(run: ReportRun, agents: Optional[set] = None) -> dict:
+    """Over the cells in_total() counts (only the given agents' when `agents` is set):
+    "pass", "fail", "incon", "error" (by verdict), "total" (their sum), "blocked",
+    "undelivered", "setup",
+    and "breakdown" {"fail": {finer state: n}, "error": {...}} (BREAKDOWN)."""
+    out = dict.fromkeys(VERDICTS + ("blocked", "undelivered", "setup", "total"), 0)
+    breakdown = {v: dict.fromkeys(keys, 0) for v, keys in BREAKDOWN.items()}
+    for (flow, col, agent), (outcome, reason) in run.cells.items():
+        if agents is not None and agent not in agents:
+            continue
+        if not in_total(run, flow, agent, col):
+            continue
+        kind = run.kind.get((flow, col, agent))
+        v = verdict(outcome, reason, kind)
+        out["total"] += 1
+        out[v] += 1
+        detail = detail_of(outcome, reason, kind)
+        if v in breakdown:
+            breakdown[v][detail] += 1
+        if detail in ("blocked", "undelivered", "setup"):
+            out[detail] += 1
+    out["breakdown"] = breakdown
+    return out
+
+
+def overview_purposes(matrix: dict, run) -> list:
+    """The overview band's per-purpose figures: every row the run tested, hidden ones included,
+    counted as the overall figure is (in_total). Unlike the matrix's purpose bands, a purpose
+    whose rows are all hidden still appears, so the figures add up to the overall total."""
+    registry = matrix.get("agent_registry") or {}
+    figures = {}
+    for flow in ("issuance", "verification"):
+        for agent in matrix.get(f"{flow}_agents") or []:
+            entry = registry.get(agent) or {}
+            purpose = entry["purpose"] if entry.get("name") else OTHER_PURPOSE
+            for col in _row_cells(matrix, flow, agent):
+                if in_total(run, flow, agent, col):
+                    f = figures.setdefault(purpose, dict.fromkeys(VERDICTS, 0))
+                    f[run_verdict(run, flow, col, agent)] += 1
+    out = []
+    for key, f in sorted(figures.items(), key=lambda kv: purpose_order(kv[0])):
+        total = sum(f.values())
+        out.append({"key": key, "passed": f["pass"], "failed": f["fail"],
+                    "inconclusive": f["incon"], "errors": f["error"],
+                    "total": total, "pct": _pct(f["pass"], total) if total else None})
+    return out
+
+
 def status_view(matrix: dict, layout: list) -> dict:
-    """The overview band's figures (render_status), without the dropped-out line."""
-    counts = state_counts(matrix)
-    passed, failed, incon = counts["pass"], counts["fail"], counts["incon"]
-    _, blocked_in = blocked_counts(matrix)
-    total = passed + failed + incon + blocked_in
+    """The overview band's figures (render_status), without the dropped-out line. Counted by
+    in_total(): total = passed + failed + inconclusive + errors. "not_counted" stays the drawn cells the
+    testing side stopped (all of them are among the errors now)."""
     run = ReportRun.of_matrix(matrix)
+    counts = total_counts(run)
+    total = counts["total"]
     # Only drawn cells: a testing-side stop in a left-out row or column is mentioned nowhere.
     uncounted = sum(_uncounted(cell) for flow, col, agent, cell in _all_cells(matrix)
                     if drawn(run, flow, agent, col))
-    kinds = kind_counts(matrix)
-    errors, ran = run_error_share(run)
-    return {
-        "passed": passed,
-        "total": total,
-        "pct": _pct(passed, total) if total else None,
-        "failed": failed,
-        "inconclusive": incon,
-        "blocked": kinds["blocked"],
-        "undelivered": kinds["undelivered"],
-        "not_counted": uncounted,
-        "outage": {"errors": errors, "ran": ran} if is_outage(errors, ran) else None,
-        "collections": [{
+    groups = matrix.get("agent_groups") or {}
+    agents_of = {}
+    for (_, _, agent) in run.cells:
+        agents_of.setdefault(groups.get(agent, OTHER), set()).add(agent)
+    colls = []
+    for coll in layout:
+        c = total_counts(run, agents_of.get(coll["name"], set()))
+        colls.append({
             "key": coll["slug"],
             "name": coll["name"],
             "anchor": f'c-{coll["slug"]}' if coll["blocks"] else None,
             "has_rows": bool(coll["blocks"]),
-            "passed": coll["passed"],
-            "total": coll["total"],
-            "pct": _pct(coll["passed"], coll["total"]) if coll["total"] else None,
+            "passed": c["pass"],
+            "failed": c["fail"],
+            "inconclusive": c["incon"],
+            "errors": c["error"],
+            "total": c["total"],
+            "pct": _pct(c["pass"], c["total"]) if c["total"] else None,
             "not_counted": coll["uncounted"],
-        } for coll in layout],
+        })
+    errors, ran = run_error_share(run)
+    return {
+        "purposes": overview_purposes(matrix, run),
+        "passed": counts["pass"],
+        "total": total,
+        "pct": _pct(counts["pass"], total) if total else None,
+        "failed": counts["fail"],
+        "inconclusive": counts["incon"],
+        "errors": counts["error"],
+        "breakdown": counts["breakdown"],
+        "blocked": counts["blocked"],
+        "undelivered": counts["undelivered"],
+        "setup": counts["setup"],
+        "not_counted": uncounted,
+        "outage": {"errors": errors, "ran": ran} if is_outage(errors, ran) else None,
+        "collections": colls,
         "version_support": None,
     }
 
@@ -312,6 +459,84 @@ def status_view(matrix: dict, layout: list) -> dict:
 # ---------------------------------------------------------------------------
 # matrix
 # ---------------------------------------------------------------------------
+
+
+# ---------------------------------------------------------------------------
+# The registry: row names, purposes and credential types (config/providers.json)
+# ---------------------------------------------------------------------------
+# The matrix groups rows by credential purpose -> credential type -> issuer / verifier. All three
+# come from the registry entry's `credential_type` ({name, purpose, format, vct|doctype}); the
+# row's name from its entry-level `name`. Nothing is mapped in code: an entry without a type sits
+# under the purpose "other", untyped.
+
+REGISTRY = REPO_ROOT / "config" / "providers.json"
+FORMAT_FAMILY = {"dc+sd-jwt": "sd-jwt", "vc+sd-jwt": "sd-jwt", "mso_mdoc": "mdoc"}
+PURPOSE_ORDER = ("identity", "age", "driving", "education", "pension", "health", "membership")
+OTHER_PURPOSE = "other"
+ROLE_OF = {"issuance": "issuer", "verification": "verifier"}
+
+
+def format_family(fmt: Optional[str]) -> Optional[str]:
+    """"dc+sd-jwt" and "vc+sd-jwt" -> "sd-jwt", "mso_mdoc" -> "mdoc", anything else as it is."""
+    return FORMAT_FAMILY.get(fmt, fmt) if fmt else None
+
+
+def load_registry(registry: Path = REGISTRY) -> dict:
+    """{row: {"label", "offer_delivery", "purpose", "name", "format", "family", "id"}} for every registry entry.
+    label is the entry's `name` (None without one); purpose, name, format, family and id (the vct
+    or doctype) are None for an entry without a credential type. A missing registry gives {}."""
+    try:
+        data = json.loads(Path(registry).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for section, suffix in (("issuers", "issuer"), ("verifiers", "verifier")):
+        for name, entry in (data.get(section) or {}).items():
+            if not isinstance(entry, dict):
+                continue
+            ctype = entry.get("credential_type")
+            typed = isinstance(ctype, dict) and bool(ctype.get("name"))
+            ctype = ctype if typed else {}
+            out[f"{name}_{suffix}"] = {
+                "label": entry.get("name") or None,
+                "offer_delivery": entry.get("offer_delivery") or None,
+                "purpose": (ctype.get("purpose") or OTHER_PURPOSE) if typed else None,
+                "name": ctype.get("name") if typed else None,
+                "format": ctype.get("format") if typed else None,
+                "family": format_family(ctype.get("format")) if typed else None,
+                "id": (ctype.get("vct") or ctype.get("doctype")) if typed else None,
+            }
+    return out
+
+
+def counting_types(registry: dict) -> dict:
+    """matrix["agent_types"] for the counting code in generate_report.py, which keys Blocked on
+    the type's `name`: here the exact credential, "<format family> <vct|doctype>". A verifier's
+    "no match" is Blocked only when no issuance of that exact credential passed in the wallet's
+    column, so PID as SD-JWT and PID as mDoc no longer share a key. Untyped rows keep their
+    collection as the key (generate_report.type_keys)."""
+    out = {}
+    for row, entry in registry.items():
+        if entry["name"]:
+            ctype = {"name": f'{entry["family"]} {entry["id"] or entry["name"]}',
+                     "format": entry["format"]}
+            ctype["doctype" if entry["family"] == "mdoc" else "vct"] = entry["id"]
+            out[row] = ctype
+    return out
+
+
+def attach_registry(matrix: dict, registry: Optional[dict] = None) -> dict:
+    """The matrix with the registry's row names and types (matrix["agent_registry"]) and the
+    exact Blocked key (matrix["agent_types"], counting_types). collect() reads the types without
+    purpose and with the format in the name; every report goes through this first."""
+    registry = load_registry() if registry is None else registry
+    return {**matrix, "agent_registry": registry, "agent_types": counting_types(registry)}
+
+
+def purpose_order(key: str) -> tuple:
+    if key in PURPOSE_ORDER:
+        return (0, PURPOSE_ORDER.index(key), "")
+    return (2, 0, "") if key == OTHER_PURPOSE else (1, 0, key)
 
 
 def _icon(name: str, role: str) -> dict:
@@ -371,7 +596,8 @@ def column_view(col: dict, info: dict) -> dict:
     }
 
 
-def cell_view(cell: Optional[dict], run: ReportRun, flow: str, col: str, agent: str) -> dict:
+def cell_view(cell: Optional[dict], run: ReportRun, flow: str, col: str, agent: str,
+              registry: Optional[dict] = None) -> dict:
     """One matrix cell: its display state and every field its tooltip and caption are built
     from (_outcome_td as data)."""
     blocked = run.blocked.get((flow, col, agent))
@@ -381,10 +607,19 @@ def cell_view(cell: Optional[dict], run: ReportRun, flow: str, col: str, agent: 
         return {"state": "none"}
     if _uncounted(cell):
         state = "uncounted"
-    out = {"state": state, "reason": None, "blocked_type": None}
+    out = {"state": state,
+           "verdict": verdict(cell.get("outcome"), cell.get("reason"),
+                              run.kind.get((flow, col, agent))),
+           "reason": None, "blocked_type": None}
     reason = cell.get("reason")
     if state == "blocked":
-        out["blocked_type"] = {"key": blocked[0], "typed": bool(blocked[1])}
+        entry = (registry or {}).get(agent) or {}
+        typed = bool(blocked[1]) and bool(entry.get("name"))
+        # typed: the credential the wallet lacked, as name + format family; untyped: the
+        # collection the row belongs to, as the key.
+        out["blocked_type"] = {"key": blocked[0], "typed": typed,
+                               "name": entry.get("name") if typed else None,
+                               "format": entry.get("family") if typed else None}
     elif state == "undelivered":
         pass
     elif reason:
@@ -405,17 +640,126 @@ def cell_view(cell: Optional[dict], run: ReportRun, flow: str, col: str, agent: 
     return out
 
 
-def _row_total(run: ReportRun, matrix: dict, flow: str, agent: str) -> tuple:
-    cells = [c for col, c in _row_cells(matrix, flow, agent).items()
-             if in_report(run, flow, agent, col)]
-    return sum(_passed(c) for c in cells), len(cells)
+def _type_rank(rows: list, registry: dict) -> dict:
+    """{(purpose, name, family): side}: 0 with both an issuer and a verifier in the run, 1
+    issuer-only, 2 verifier-only. Taken over every row of the run, before hiding, so a type does
+    not move when one of its rows is hidden."""
+    flows = {}
+    for flow, agent in rows:
+        entry = registry.get(agent) or {}
+        if entry.get("name"):
+            flows.setdefault((entry["purpose"], entry["name"], entry["family"]), set()).add(flow)
+    return {key: 0 if len(f) == 2 else (1 if "issuance" in f else 2) for key, f in flows.items()}
+
+
+def purposes_view(matrix: dict, layout: list, keys: list, run: ReportRun) -> list:
+    """The matrix bodies: purpose -> credential type -> role -> rows (spec iter-5 §4.1, §5).
+    Shown rows only; a level left empty by hiding is absent. A purpose's passed / total count
+    every row of it (in_total), hidden ones included. Order: purposes by PURPOSE_ORDER,
+    unknown keys alphabetically, "other" last; types with both roles first, then issuer-only, then
+    verifier-only, alphabetical by name and format; the untyped block after the typed ones;
+    issuers before verifiers; rows alphabetical by label."""
+    registry = matrix.get("agent_registry") or {}
+    all_rows = [(flow, agent) for flow in ("issuance", "verification")
+                for agent in matrix.get(f"{flow}_agents") or []]
+    rank = _type_rank(all_rows, registry)
+    shown_rows = [row for coll in layout for block in coll["blocks"] for row in block["rows"]]
+    tree = {}
+
+    def row_purpose(agent):
+        entry = registry.get(agent) or {}
+        return entry["purpose"] if entry.get("name") else OTHER_PURPOSE
+
+    for flow, agent in shown_rows:
+        entry = registry.get(agent) or {}
+        if entry.get("name"):
+            purpose, tkey = entry["purpose"], (entry["purpose"], entry["name"], entry["family"])
+        else:
+            purpose, tkey = OTHER_PURPOSE, None
+        tree.setdefault(purpose, {}).setdefault(tkey, []).append((flow, agent))
+
+    def row_view(flow, agent):
+        data = matrix.get(flow) or {}
+        entry = registry.get(agent) or {}
+        return {
+            "flow": flow,
+            "agent": agent,
+            "label": entry.get("label") or row_label(agent),
+            "full_label": display_name(agent),
+            "offer_delivery": entry.get("offer_delivery"),
+            "icon": _icon(agent, "agents"),
+            "cells": [cell_view((data.get(k) or {}).get(agent), run, flow, k, agent, registry)
+                      for k in keys],
+        }
+
+    purposes = []
+    for purpose in sorted(tree, key=purpose_order):
+        types = tree[purpose]
+        typed = sorted((t for t in types if t), key=lambda t: (rank.get(t, 2), t[1].lower(),
+                                                                t[2] or ""))
+        out_types, p_passed, p_total, p_uncounted = [], 0, 0, 0
+        for tkey in typed + ([None] if None in types else []):
+            rows = types[tkey]
+            roles = []
+            for flow in ("issuance", "verification"):
+                members = [row_view(f, a) for f, a in rows if f == flow]
+                if not members:
+                    continue
+                # Two rows of one role with the same name (authbound_issuer and the issuance test
+                # of authbound_verifier) are told apart by their full names.
+                labels = [r["label"] for r in members]
+                for r in members:
+                    if labels.count(r["label"]) > 1:
+                        r["label"] = r["full_label"]
+                members.sort(key=lambda r: (r["label"].lower(), r["agent"]))
+                roles.append({"role": ROLE_OF[flow], "rows": members})
+            for flow, agent in rows:
+                cells = _row_cells(matrix, flow, agent)
+                p_uncounted += sum(_uncounted(cells.get(k)) for k in keys)
+            ids = []
+            for _, agent in rows:
+                entry = registry.get(agent) or {}
+                pair = [p for p in (entry.get("format"), entry.get("id")) if p]
+                if tkey and pair and pair not in ids:
+                    ids.append(pair)
+            out_types.append({
+                "key": f"{tkey[1]}/{tkey[2]}" if tkey else "untyped",
+                "name": tkey[1] if tkey else None,
+                "format": tkey[2] if tkey else None,
+                "ids": ids,
+                "roles": roles,
+            })
+        # The purpose figure counts as the overview does (in_total): its hidden rows too.
+        p_errors = p_incon = 0
+        for flow, agent in all_rows:
+            if row_purpose(agent) != purpose:
+                continue
+            for col in _row_cells(matrix, flow, agent):
+                if in_total(run, flow, agent, col):
+                    p_total += 1
+                    v = run_verdict(run, flow, col, agent)
+                    p_passed += v == "pass"
+                    p_errors += v == "error"
+                    p_incon += v == "incon"
+        purposes.append({
+            "key": purpose,
+            "anchor": f"p-{slugify(purpose)}",
+            "passed": p_passed,
+            "total": p_total,
+            "pct": _pct(p_passed, p_total) if p_total else None,
+            "inconclusive": p_incon,
+            "errors": p_errors,
+            "not_counted": p_uncounted,
+            "types": out_types,
+        })
+    return purposes
 
 
 def matrix_view(matrix: dict, layout: list, shown: set) -> dict:
     run = ReportRun.of_matrix(matrix)
-    empty = {"empty": None, "columns": [], "collections": [],
-             "key": {"show_blocked": False, "show_not_counted": False, "change_since": None,
-                     "reasons": []},
+    empty = {"empty": None, "columns": [], "purposes": [],
+             "key": {"show_blocked": False, "show_not_counted": False, "show_none": False,
+                     "change_since": None, "reasons": []},
              "fit": {"desktop": False, "mobile": False}}
     if not matrix.get("issuance_agents") and not matrix.get("verification_agents"):
         return {**empty, "empty": "no_tests"}
@@ -425,49 +769,7 @@ def matrix_view(matrix: dict, layout: list, shown: set) -> dict:
         return {**empty, "empty": "no_pass"}
     columns = {c["key"]: c for c in matrix.get("columns") or []}
     info = matrix.get("wallet_info") or {}
-    collections = []
-    for coll in colls:
-        blocks = []
-        for block in coll["blocks"]:
-            rows = []
-            for flow, agent in block["rows"]:
-                data = matrix.get(flow) or {}
-                passed, total = _row_total(run, matrix, flow, agent)
-                rows.append({
-                    "flow": flow,
-                    "agent": agent,
-                    "label": row_label(agent),
-                    "full_label": display_name(agent),
-                    "icon": _icon(agent, "agents"),
-                    "passed": passed,
-                    "total": total,
-                    "cells": [cell_view((data.get(k) or {}).get(agent), run, flow, k, agent)
-                              for k in keys],
-                })
-            types_of = matrix.get("agent_types") or {}
-            formats = []
-            if block["typed"]:
-                for _, agent in block["rows"]:
-                    ctype = types_of.get(agent) or {}
-                    pair = [p for p in (ctype.get("format"),
-                                        ctype.get("vct") or ctype.get("doctype")) if p]
-                    if pair and pair not in formats:
-                        formats.append(pair)
-            blocks.append({"title": block["title"] if block["typed"] else None,
-                           "typed": block["typed"], "flow": block["rows"][0][0],
-                           "formats": formats, "rows": rows})
-        collections.append({
-            "key": coll["slug"],
-            "name": coll["name"],
-            "anchor": f'c-{coll["slug"]}',
-            "typed": coll["typed"],
-            "other_caption": coll["name"] == OTHER,
-            "passed": coll["passed"],
-            "total": coll["total"],
-            "pct": _pct(coll["passed"], coll["total"]) if coll["total"] else None,
-            "not_counted": coll.get("uncounted") or 0,
-            "blocks": blocks,
-        })
+    purposes = purposes_view(matrix, layout, keys, run)
     counts = shown_reason_counts(matrix, shown)
     reasons = []
     for key in FAILURE_CATEGORIES:
@@ -478,9 +780,11 @@ def matrix_view(matrix: dict, layout: list, shown: set) -> dict:
     return {
         "empty": None,
         "columns": [column_view(columns[k], info.get(columns[k]["wallet"]) or {}) for k in keys],
-        "collections": collections,
+        "purposes": purposes,
         "key": {
             "show_blocked": any(key in shown for key in run.blocked),
+            "show_none": any(cell["state"] == "none" for p in purposes for t in p["types"]
+                             for r in t["roles"] for row in r["rows"] for cell in row["cells"]),
             "show_not_counted": any(_uncounted(cell) for flow, col, agent, cell
                                     in _all_cells(matrix) if (flow, col, agent) in shown),
             "change_since": matrix.get("compared_to"),
@@ -640,7 +944,8 @@ HISTORY_SHAPE = """The history views of report.json: count bars, run table, test
 `history_parts(matrix, layout, shown, history, tool_changes, run_table_limit)` returns
 {"history": {...}, "changelog": {...}, "dropped": {...} or None}. Everything here is a pure
 function over the old counting code (generate_report.py), which stays the one place for the rules
-(chart_runs, chart_selection, major_change, run_figures, dropouts, prepare_tool_changes ...).
+(chart_runs, chart_selection, major_change, run_figures, dropouts, prepare_tool_changes ...),
+except that run_figures / chart_runs are wrapped here to count by in_total().
 The renderer only formats and does geometry; it decides nothing.
 
 Shape (dates as run_ts or ISO "YYYY-MM-DD"; every percentage an integer, rounded half-up):
@@ -663,10 +968,12 @@ history.summary / history.detailed   (null: no chart, nothing to say)
   panels      summary: the All panel only; detailed: All, then one per collection with a bar.
               {"key", "name" (None for the All panel), "other": the Other collection, "nice": axis top, "cells": one per
               slot: null (nothing: a break, or no bar and no glyph) | {"passed", "failed",
-              "no_verdict", "total", "pct", "not_counted"} (a bar) | {"glyph": "outage"|
+              "no_verdict" (inconclusive + errors), "total", "pct",
+              "not_counted" (0 since 2026-12-17)} (a bar) | {"glyph": "outage"|
               "nothing_passed"|"no_result"} (a mark on the baseline, the slot says why),
               "now": this run's split (+ "total", "not_counted") or null, "absent": null |
-              {"last": ts, "passed", "failed", "no_verdict"} (not in this run; its last bar),
+              {"last": ts, "passed", "failed", "no_verdict"} (not in this run; its
+              last bar),
               "gap": null | {"kind", "n"} (the current run has no figure at all)}
   Exactly one of now / absent / gap is non-null in the heading, or none.
 
@@ -676,8 +983,8 @@ history.run_table   null with fewer than two runs, else
    or null}, "outage": null | {"errors", "ran"}, "gap": null | {"kind", "n"} (no figure),
    "chart": {"in_week", "why": [codes, as in slots]}, "builds": [{"wallet", "version", "code": null | the build
    number shown in brackets}], "tool_updates": [{"n": entry number or null, "wallet", "version"}],
-   "drop": {"out", "back", "joined"}}}   figures = {"passed", "failed", "no_verdict", "total",
-  "pct", "not_counted"}
+   "drop": {"out", "back", "joined"}}}   figures = {"passed", "failed", "no_verdict",
+  "total", "pct", "not_counted"}
 
 changelog   {"strip_drawn": the strip under the All panel has marks, "entries": [...]} newest first,
             wallet and tool-wide entries mixed by date: {"n": number or null (tool-wide), "tag",
@@ -744,10 +1051,42 @@ def why_view(run: dict) -> list:
     return why
 
 
+def run_figures(entry: dict, groups: dict, type_of=None) -> dict:
+    """generate_report.run_figures' dict under in_total() and the verdicts: "all" and "colls" are
+    (passed, failed, inconclusive + errors) over every cell of the run's shown wallets, hidden issuer and
+    verifier rows and setup stops included, so "uncounted" is 0. A record with no cells keeps
+    its stored totals (Passed, Failed, Error)."""
+    figs = old.run_figures(entry, groups, type_of)
+    if not entry.get("cells"):
+        return figs
+    run = ReportRun.of_entry(entry, type_of)
+    allc, colls = [0, 0, 0], {}
+    for flow, col, agent in run.cells:
+        if not in_total(run, flow, agent, col):
+            continue
+        i = {"pass": 0, "fail": 1}.get(run_verdict(run, flow, col, agent), 2)
+        allc[i] += 1
+        colls.setdefault(groups.get(agent, OTHER), [0, 0, 0])[i] += 1
+    order = list(dict.fromkeys(groups.values())) + [OTHER]
+    return {**figs, "all": tuple(allc), "uncounted": 0, "uncounted_colls": {},
+            "colls": {g: tuple(colls[g]) for g in order if g in colls}}
+
+
+def chart_runs(history: list, current_ts: str, groups: dict, type_of=None) -> list:
+    """generate_report.chart_runs, each run counted by run_figures() above. Whether a run has a
+    bar does not change: a run with a shown wallet has a pass, so a total under either rule."""
+    runs = old.chart_runs(history, current_ts, groups, type_of)
+    for run in runs:
+        figs = run_figures(run["entry"], groups, type_of)
+        run.update({"figs": figs, "all": figs["all"], "total": sum(figs["all"])})
+    return runs
+
+
 def _figures(val: tuple, not_counted: int) -> dict:
     total = sum(val)
-    return {"passed": val[0], "failed": val[1], "no_verdict": val[2], "total": total,
-            "pct": _pct(val[0], total), "not_counted": not_counted}
+    # "no_verdict": inconclusive and errors together since 2026-12-17.
+    return {"passed": val[0], "failed": val[1], "no_verdict": val[2],
+            "total": total, "pct": _pct(val[0], total), "not_counted": not_counted}
 
 
 def _iso(d) -> Optional[str]:
@@ -820,7 +1159,7 @@ def slot_view(slot: tuple, current_ts: str, sel: dict) -> dict:
 def panel_view(name: str, slots: list, current_ts: str, step: int) -> dict:
     """One series' panel (see the module docstring)."""
     is_all = name == TREND_ALL
-    values = []                                # per slot: (passed, failed, no verdict) or None
+    values = []                                # per slot: (passed, failed, errors) or None
     for kind, item in slots:
         if kind == "run":
             values.append(item["all"] if is_all and item["bar"] else
@@ -1142,7 +1481,7 @@ def main(argv: Optional[list] = None) -> int:
     except SchemaError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    matrix = collect(run_dir)
+    matrix = attach_registry(collect(run_dir))
     # The page compares against the run that really came before this one.
     annotate_changes(matrix, previous_run(history, matrix["run_ts"]))
     record = run_record(matrix, args.source)

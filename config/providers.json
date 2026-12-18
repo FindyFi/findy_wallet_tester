@@ -1,9 +1,18 @@
 {
     "issuers": {
         "authbound": {
+            "name": "Authbound",
             "type": "authbound",
             "base_url": "https://authbound.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
+            "credential_type": {
+                "name": "Pension credential",
+                "purpose": "pension",
+                "format": "dc+sd-jwt",
+                "vct": "urn:vc:authbound:pension:1.0"
+            },
+            "issuer_metadata": "https://testbed-issuer.authbound.io/.well-known/openid-credential-issuer/api/v1/openid4vci",
+            "credential_configuration_id": "pension-credential",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -12,8 +21,17 @@
             }
         },
         "hovi": {
+            "name": "Hovi",
             "base_url": "https://issuer.hovi.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
+            "credential_type": {
+                "name": "Pension credential",
+                "purpose": "pension",
+                "format": "dc+sd-jwt",
+                "vct": "alennusperuste.todiste.fi"
+            },
+            "issuer_metadata": "https://core-agent.hovi.id/oid4vci/f50cefc7-c517-4c57-9ebc-9a40deda821d/.well-known/openid-credential-issuer",
+            "credential_configuration_id": "eläkeläistodiste_1.0.0_sd_jwt",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -22,8 +40,17 @@
             }
         },
         "procivis": {
+            "name": "Procivis",
             "base_url": "https://issuer.procivis.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
+            "credential_type": {
+                "name": "Pension credential",
+                "purpose": "pension",
+                "format": "dc+sd-jwt",
+                "vct": "https://alennusperuste.todiste.fi/credentials/v3/PensionCredential"
+            },
+            "issuer_metadata": "https://procivis.staging.findy.fi/.well-known/openid-credential-issuer/ssi/openid4vci/final-1.0/OPENID4VCI_FINAL1/df32e904-a260-4cb1-a299-5bb8b42a7ea1/609ba55d-b1f6-4c68-9027-7e36539ef180",
+            "credential_configuration_id": "https://alennusperuste.todiste.fi/credentials/v3/PensionCredential",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -32,6 +59,7 @@
             }
         },
         "waltid": {
+            "name": "walt.id",
             "base_url": "https://issuer.waltid.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
             "credentials": {
@@ -42,8 +70,17 @@
             }
         },
         "paradym": {
+            "name": "Paradym",
             "base_url": "https://issuer.paradym.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
+            "credential_type": {
+                "name": "Pension credential",
+                "purpose": "pension",
+                "format": "dc+sd-jwt",
+                "vct": "https://alennusperuste.todiste.fi/credentials/v3/PensionCredential"
+            },
+            "issuer_metadata": "https://agent.paradym.id/oid4vci/7852b540-ca4d-4eab-8933-5f0fe74af1dc/.well-known/openid-credential-issuer",
+            "credential_configuration_id": "cmv9diu7j000c02s6pj7o3qp8",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
@@ -52,6 +89,7 @@
             }
         },
         "sphereon": {
+            "name": "Sphereon",
             "base_url": "https://issuer.sphereon.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
             "credentials": {
@@ -62,11 +100,13 @@
             }
         },
         "opintotodiste_student_status_sdjwt": {
+            "name": "Opintotodiste",
             "type": "api",
             "base_url": "https://opintotodiste.findy.fi",
             "group": "Findynet Opintotodiste",
             "credential_type": {
-                "name": "Student status as SD-JWT",
+                "name": "Student status",
+                "purpose": "education",
                 "format": "dc+sd-jwt",
                 "vct": "https://openbadge.digicredential.eu/credentials/student-status/v1/StudentStatusVCT"
             },
@@ -85,11 +125,13 @@
             }
         },
         "opintotodiste_openbadge_sdjwt": {
+            "name": "Opintotodiste",
             "type": "api",
             "base_url": "https://opintotodiste.findy.fi",
             "group": "Findynet Opintotodiste",
             "credential_type": {
-                "name": "Open Badge as SD-JWT",
+                "name": "Open Badge",
+                "purpose": "education",
                 "format": "dc+sd-jwt",
                 "vct": "https://openbadge.digicredential.eu/credentials/v2/OpenBadgeVCT"
             },
@@ -108,10 +150,13 @@
             }
         },
         "talao_pid": {
+            "name": "Talao",
+            "offer_delivery": "by_value",
             "base_url": "https://talao.co",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as SD-JWT",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "dc+sd-jwt",
                 "vct": "eu.europa.ec.eudi.pid.1"
             },
@@ -125,20 +170,32 @@
             }
         },
         "talao_lpid": {
+            "name": "Talao",
             "base_url": "https://talao.co",
+            "group": "EUDI",
+            "credential_type": {
+                "name": "Legal person ID",
+                "purpose": "identity",
+                "format": "vc+sd-jwt",
+                "vct": "EWC_LPID_Attestation"
+            },
+            "issuer_metadata": "https://talao.co/.well-known/openid-credential-issuer/issuer/uwbcbtilws",
+            "credential_configuration_id": "Lpid",
             "credentials": {
                 "credential_issuance": {
                     "type": "issuance",
                     "path": "sandbox/issuer/test_17"
                 }
-            },
-            "group": "EUDI"
+            }
         },
         "talao_pid_ref": {
+            "name": "Talao, by reference",
+            "offer_delivery": "by_reference",
             "base_url": "https://talao.co",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as SD-JWT",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "dc+sd-jwt",
                 "vct": "eu.europa.ec.eudi.pid.1"
             },
@@ -152,11 +209,13 @@
             }
         },
         "animo_pid_mdoc": {
+            "name": "Animo",
             "type": "api",
             "base_url": "https://playground.animo.id",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as mDoc",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "mso_mdoc",
                 "doctype": "eu.europa.ec.eudi.pid.1"
             },
@@ -180,11 +239,13 @@
             }
         },
         "animo_pid_sdjwt": {
+            "name": "Animo",
             "type": "api",
             "base_url": "https://playground.animo.id",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as SD-JWT",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "dc+sd-jwt",
                 "vct": "urn:eudi:pid:1"
             },
@@ -208,11 +269,13 @@
             }
         },
         "animo_mdl": {
+            "name": "Animo",
             "type": "api",
             "base_url": "https://playground.animo.id",
             "group": "EUDI",
             "credential_type": {
-                "name": "Driving License (mDL)",
+                "name": "mDL",
+                "purpose": "driving",
                 "format": "mso_mdoc",
                 "doctype": "org.iso.18013.5.1.mDL"
             },
@@ -236,11 +299,13 @@
             }
         },
         "animo_av_mdoc": {
+            "name": "Animo",
             "type": "api",
             "base_url": "https://playground.animo.id",
             "group": "EUDI",
             "credential_type": {
-                "name": "Age Verification as mDoc",
+                "name": "Age verification",
+                "purpose": "age",
                 "format": "mso_mdoc",
                 "doctype": "eu.europa.ec.av.1"
             },
@@ -264,11 +329,13 @@
             }
         },
         "hovi_playground_pid_mdoc": {
+            "name": "Hovi Playground",
             "type": "api",
             "base_url": "https://znobygoloqcliiyjkpgz.supabase.co",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as mDoc",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "mso_mdoc",
                 "doctype": "eu.europa.ec.eudi.pid.1"
             },
@@ -289,11 +356,13 @@
             }
         },
         "hovi_playground_pid_sdjwt": {
+            "name": "Hovi Playground",
             "type": "api",
             "base_url": "https://znobygoloqcliiyjkpgz.supabase.co",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as SD-JWT",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "dc+sd-jwt",
                 "vct": "urn:eudi:pid:1"
             },
@@ -314,11 +383,13 @@
             }
         },
         "igrant_playground_pid_mdoc": {
+            "name": "iGrant Playground",
             "type": "api",
             "base_url": "https://issuer-playground.igrant.io",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as mDoc",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "mso_mdoc",
                 "doctype": "eu.europa.ec.eudi.pid.1"
             },
@@ -360,11 +431,13 @@
             }
         },
         "igrant_playground_pid_sdjwt": {
+            "name": "iGrant Playground",
             "type": "api",
             "base_url": "https://issuer-playground.igrant.io",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as SD-JWT",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "dc+sd-jwt",
                 "vct": "urn:eudi:pid:1"
             },
@@ -406,11 +479,13 @@
             }
         },
         "igrant_playground_av_mdoc": {
+            "name": "iGrant Playground",
             "type": "api",
             "base_url": "https://issuer-playground.igrant.io",
             "group": "EUDI",
             "credential_type": {
-                "name": "Age Verification as mDoc",
+                "name": "Age verification",
+                "purpose": "age",
                 "format": "mso_mdoc",
                 "doctype": "eu.europa.ec.av.1"
             },
@@ -444,11 +519,13 @@
             }
         },
         "multipaz_pid_mdoc": {
+            "name": "Multipaz",
             "type": "multipaz",
             "base_url": "https://issuer.multipaz.org",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as mDoc",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "mso_mdoc",
                 "doctype": "eu.europa.ec.eudi.pid.1"
             },
@@ -463,11 +540,13 @@
             }
         },
         "multipaz_pid_sdjwt": {
+            "name": "Multipaz",
             "type": "multipaz",
             "base_url": "https://issuer.multipaz.org",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as SD-JWT",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "dc+sd-jwt",
                 "vct": "urn:eudi:pid:1"
             },
@@ -482,11 +561,13 @@
             }
         },
         "lissi_pid_sdjwt": {
+            "name": "Lissi",
             "type": "api",
             "base_url": "https://ux-backend-demo.lissi.io",
             "group": "EUDI",
             "credential_type": {
-                "name": "Lissi demo PID as SD-JWT",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "vc+sd-jwt",
                 "vct": "https://pidissuer.demo.connector.lissi.io/pid"
             },
@@ -503,11 +584,13 @@
             }
         },
         "verana": {
+            "name": "Verana",
             "type": "api",
             "base_url": "https://playground.testnet.verana.network",
             "group": "Others",
             "credential_type": {
-                "name": "Verandia Citizen ID as SD-JWT",
+                "name": "Citizen ID",
+                "purpose": "identity",
                 "format": "dc+sd-jwt",
                 "vct": "https://civil-registry.verandia.playground.testnet.verana.network/vt/vct/46"
             },
@@ -523,11 +606,13 @@
             }
         },
         "multipaz_mdl": {
+            "name": "Multipaz",
             "type": "multipaz",
             "base_url": "https://issuer.multipaz.org",
             "group": "EUDI",
             "credential_type": {
-                "name": "Driving License (mDL)",
+                "name": "mDL",
+                "purpose": "driving",
                 "format": "mso_mdoc",
                 "doctype": "org.iso.18013.5.1.mDL"
             },
@@ -542,11 +627,13 @@
             }
         },
         "multipaz_av_mdoc": {
+            "name": "Multipaz",
             "type": "multipaz",
             "base_url": "https://issuer.multipaz.org",
             "group": "EUDI",
             "credential_type": {
-                "name": "Age Verification as mDoc",
+                "name": "Age verification",
+                "purpose": "age",
                 "format": "mso_mdoc",
                 "doctype": "eu.europa.ec.av.1"
             },
@@ -561,11 +648,13 @@
             }
         },
         "eudiplo_loyalty": {
+            "name": "EUDIPLO",
             "type": "api",
             "base_url": "https://playground.eudi-wallet.org",
             "group": "EUDI",
             "credential_type": {
-                "name": "Loyalty Card as SD-JWT",
+                "name": "Loyalty card",
+                "purpose": "membership",
                 "format": "dc+sd-jwt",
                 "vct": "urn:eudi:eaa:loyalty-card:1"
             },
@@ -582,11 +671,13 @@
             }
         },
         "eudiplo_honorary": {
+            "name": "EUDIPLO",
             "type": "api",
             "base_url": "https://playground.eudi-wallet.org",
             "group": "EUDI",
             "credential_type": {
-                "name": "Honorary Engagement Card as SD-JWT",
+                "name": "Honorary engagement card",
+                "purpose": "membership",
                 "format": "dc+sd-jwt",
                 "vct": "urn:de:eaa:ehrenamtskarte:1"
             },
@@ -603,11 +694,13 @@
             }
         },
         "findynet_ips": {
+            "name": "Findynet",
             "type": "api",
             "base_url": "https://ips.digicredential.eu",
             "group": "Others",
             "credential_type": {
-                "name": "International Patient Summary as SD-JWT",
+                "name": "Patient summary (IPS)",
+                "purpose": "health",
                 "format": "dc+sd-jwt",
                 "vct": "https://ips.todiste.fi/credentials/v1/PatientSummary.json"
             },
@@ -629,19 +722,32 @@
     },
     "verifiers": {
         "authbound": {
+            "name": "Authbound",
             "type": "authbound",
             "base_url": "https://authbound.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
+            "credential_type": {
+                "name": "Pension credential",
+                "purpose": "pension",
+                "format": "dc+sd-jwt",
+                "vct": "urn:vc:authbound:pension:1.0"
+            },
             "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "slug": "kael"
+                "pension_verification": {
+                    "type": "verification"
                 }
             }
         },
         "hovi": {
+            "name": "Hovi",
             "base_url": "https://verifier.hovi.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
+            "credential_type": {
+                "name": "Pension credential",
+                "purpose": "pension",
+                "format": "dc+sd-jwt",
+                "vct": "https://alennusperuste.todiste.fi/credentials/v3/PensionCredential"
+            },
             "credentials": {
                 "pension_verification": {
                     "type": "verification",
@@ -650,8 +756,15 @@
             }
         },
         "procivis": {
+            "name": "Procivis",
             "base_url": "https://verifier.procivis.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
+            "credential_type": {
+                "name": "Pension credential",
+                "purpose": "pension",
+                "format": "dc+sd-jwt",
+                "vct": "https://alennusperuste.todiste.fi/credentials/v3/PensionCredential"
+            },
             "credentials": {
                 "pension_verification": {
                     "type": "verification",
@@ -660,8 +773,15 @@
             }
         },
         "waltid": {
+            "name": "walt.id",
             "base_url": "https://verifier.waltid.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
+            "credential_type": {
+                "name": "Pension credential",
+                "purpose": "pension",
+                "format": "dc+sd-jwt",
+                "vct": "https://alennusperuste.todiste.fi/credentials/v3/PensionCredential"
+            },
             "credentials": {
                 "pension_verification": {
                     "type": "verification",
@@ -670,8 +790,15 @@
             }
         },
         "paradym": {
+            "name": "Paradym",
             "base_url": "https://verifier.paradym.pensiondemo.findy.fi",
             "group": "Findynet Pensiondemo",
+            "credential_type": {
+                "name": "Pension credential",
+                "purpose": "pension",
+                "format": "dc+sd-jwt",
+                "vct": "https://alennusperuste.todiste.fi/credentials/v3/PensionCredential"
+            },
             "credentials": {
                 "pension_verification": {
                     "type": "verification",
@@ -679,121 +806,14 @@
                 }
             }
         },
-        "sphereon": {
-            "base_url": "https://issuer.sphereon.pensiondemo.findy.fi",
-            "group": "Findynet Pensiondemo",
-            "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "path": "pensioncredential.json"
-                }
-            }
-        },
-        "opintotodiste_student_status_sdjwt": {
-            "type": "api",
-            "base_url": "https://opintotodiste.findy.fi",
-            "group": "Findynet Opintotodiste",
-            "credential_type": {
-                "name": "Student status as SD-JWT",
-                "format": "dc+sd-jwt",
-                "vct": "https://openbadge.digicredential.eu/credentials/student-status/v1/StudentStatusVCT"
-            },
-            "issuer_metadata": "https://issuer.opintotodiste.findy.fi/.well-known/openid-credential-issuer",
-            "credential_configuration_id": "StudentStatusSdJwtVc",
-            "notes": "Minted through the opintotodiste.findy.fi demo: the {{get:/demo}} body placeholder loads the sample student's Koski records into the provider's cookie session (GET /demo answers 303 to the front page, whose HTML becomes the ignored 'session' body field), then POST /credentials/<ref>/offer mints a pre-authorized offer (no tx_code, 600 s, single use) for one record. The ref is the demo's student-status record; refs were the same across demo sessions on 2026-11-15, and a stale one fails 404 'Todistetta ei löytynyt'. The token endpoint allows anonymous pre-authorized access (token_endpoint_auth_methods_supported: none). The issuer also lists an ldp_vc OpenBadgeCredential configuration, which the demo never offers.",
-            "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "path": "/credentials/H7hG124VtPeyu-pFAEXgAS/offer",
-                    "body": {
-                        "session": "{{get:/demo}}"
-                    },
-                    "response_field": "offerUri"
-                }
-            }
-        },
-        "opintotodiste_openbadge_sdjwt": {
-            "type": "api",
-            "base_url": "https://opintotodiste.findy.fi",
-            "group": "Findynet Opintotodiste",
-            "credential_type": {
-                "name": "Open Badge as SD-JWT",
-                "format": "dc+sd-jwt",
-                "vct": "https://openbadge.digicredential.eu/credentials/v2/OpenBadgeVCT"
-            },
-            "issuer_metadata": "https://issuer.opintotodiste.findy.fi/.well-known/openid-credential-issuer",
-            "credential_configuration_id": "OpenBadgeCredentialSdJwtVc",
-            "notes": "Same demo flow as opintotodiste_student_status_sdjwt. The ref is the sample student's Matriculation Examination record; every record other than the student status is offered as OpenBadgeCredentialSdJwtVc.",
-            "credentials": {
-                "credential_issuance": {
-                    "type": "issuance",
-                    "path": "/credentials/kxL64zjJRbuNAkxbfMz7DZ/offer",
-                    "body": {
-                        "session": "{{get:/demo}}"
-                    },
-                    "response_field": "offerUri"
-                }
-            }
-        },
-        "eudi_reference": {
-            "type": "api",
-            "base_url": "https://verifier-backend.eudiw.dev",
-            "group": "EUDI",
-            "credential_type": {
-                "name": "PID as SD-JWT",
-                "format": "dc+sd-jwt",
-                "vct": "eu.europa.ec.eudi.pid.1"
-            },
-            "credentials": {
-                "pid_verification": {
-                    "type": "verification",
-                    "path": "/ui/presentations/v2",
-                    "body": {
-                        "dcql_query": {
-                            "credentials": [
-                                {
-                                    "id": "pid",
-                                    "format": "dc+sd-jwt",
-                                    "meta": {
-                                        "vct_values": [
-                                            "eu.europa.ec.eudi.pid.1"
-                                        ]
-                                    },
-                                    "claims": [
-                                        {
-                                            "path": [
-                                                "given_name"
-                                            ]
-                                        },
-                                        {
-                                            "path": [
-                                                "family_name"
-                                            ]
-                                        },
-                                        {
-                                            "path": [
-                                                "birth_date"
-                                            ]
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        "nonce": "findy-wallet-tester",
-                        "request_uri_method": "get",
-                        "intended_use_id": "TEST-01",
-                        "authorization_request_scheme": "openid4vp"
-                    },
-                    "response_field": "authorization_request_uri"
-                }
-            }
-        },
         "multipaz": {
+            "name": "Multipaz",
             "type": "api",
             "base_url": "https://verifier.multipaz.org",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as SD-JWT",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "dc+sd-jwt",
                 "vct": "eu.europa.ec.eudi.pid.1"
             },
@@ -819,11 +839,13 @@
             }
         },
         "eudi_reference_pid_mdoc": {
+            "name": "EUDI Reference",
             "type": "api",
             "base_url": "https://verifier-backend.eudiw.dev",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as mDoc",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "mso_mdoc",
                 "doctype": "eu.europa.ec.eudi.pid.1"
             },
@@ -867,11 +889,13 @@
             }
         },
         "eudi_reference_pid_sdjwt": {
+            "name": "EUDI Reference",
             "type": "api",
             "base_url": "https://verifier-backend.eudiw.dev",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as SD-JWT",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "dc+sd-jwt",
                 "vct": "urn:eudi:pid:1"
             },
@@ -915,31 +939,36 @@
             }
         },
         "eudiplo_pid_mdoc": {
+            "name": "EUDIPLO",
             "type": "api",
             "base_url": "https://playground.eudi-wallet.org",
             "group": "EUDI",
             "credential_type": {
-                "name": "Lissi demo PID as SD-JWT",
-                "format": "dc+sd-jwt",
-                "vct": "https://pidissuer.demo.connector.lissi.io/pid"
+                "name": "PID",
+                "purpose": "identity",
+                "format": "mso_mdoc",
+                "doctype": "eu.europa.ec.eudi.pid.1"
             },
-            "notes": "Lissi's own demo PID: its vct is not one of the listed credential types. It pairs only with the other lissi_pid_sdjwt row, and only in a wallet that accepts a vc+sd-jwt credential for a dc+sd-jwt request: the vct and claims match, the format identifiers do not. The www.lissi.id/demo-bank-verification use case, asking for given_name, family_name, birthdate and four address claims. The backend answers with a link into Lissi's own web wallet (https://wallet.lissi.io/lite?client_id=…&request_uri=…&request_uri_method=post), so rewrite_scheme turns it into an openid4vp:// link with the same query. Its request asks for format dc+sd-jwt, while the issuer row's configuration says vc+sd-jwt. The request is unsigned (alg none) under a redirect_uri: client id, which a strict wallet may refuse.",
+            "notes": "The parcel-pickup use case asks for given_name and family_name from either a PID mDoc (eu.europa.ec.eudi.pid.1) or a German SD-JWT PID (urn:eudi:pid:de:1); only the mDoc option is one of the credential types issued here.",
             "credentials": {
                 "credential_verification": {
                     "type": "verification",
-                    "method": "GET",
-                    "path": "/pid-presentation/pwa-credit-card",
-                    "response_field": "redirectUrl",
-                    "rewrite_scheme": "openid4vp"
+                    "path": "/api/verify",
+                    "body": {
+                        "useCase": "parcel-pickup"
+                    },
+                    "response_field": "uri"
                 }
             }
         },
         "igrant_playground_pid_mdoc": {
+            "name": "iGrant Playground",
             "type": "api",
             "base_url": "https://verifier-playground.igrant.io",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as mDoc",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "mso_mdoc",
                 "doctype": "eu.europa.ec.eudi.pid.1"
             },
@@ -980,11 +1009,13 @@
             }
         },
         "igrant_playground_pid_sdjwt": {
+            "name": "iGrant Playground",
             "type": "api",
-            "base_url": "https://verifier-backend.eudiw.dev",
+            "base_url": "https://verifier-playground.igrant.io",
             "group": "EUDI",
             "credential_type": {
-                "name": "PID as SD-JWT",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "dc+sd-jwt",
                 "vct": "urn:eudi:pid:1"
             },
@@ -1025,11 +1056,13 @@
             }
         },
         "eudiplo_loyalty": {
+            "name": "EUDIPLO",
             "type": "api",
             "base_url": "https://playground.eudi-wallet.org",
             "group": "EUDI",
             "credential_type": {
-                "name": "Loyalty Card as SD-JWT",
+                "name": "Loyalty card",
+                "purpose": "membership",
                 "format": "dc+sd-jwt",
                 "vct": "urn:eudi:eaa:loyalty-card:1"
             },
@@ -1044,11 +1077,13 @@
             }
         },
         "verana": {
+            "name": "Verana",
             "type": "api",
             "base_url": "https://playground.testnet.verana.network",
             "group": "Others",
             "credential_type": {
-                "name": "Verandia Citizen ID as SD-JWT",
+                "name": "Citizen ID",
+                "purpose": "identity",
                 "format": "dc+sd-jwt",
                 "vct": "https://civil-registry.verandia.playground.testnet.verana.network/vt/vct/46"
             },
@@ -1062,11 +1097,13 @@
             }
         },
         "eudi_reference_mdl": {
+            "name": "EUDI Reference",
             "type": "api",
             "base_url": "https://verifier-backend.eudiw.dev",
             "group": "EUDI",
             "credential_type": {
-                "name": "Driving License (mDL)",
+                "name": "mDL",
+                "purpose": "driving",
                 "format": "mso_mdoc",
                 "doctype": "org.iso.18013.5.1.mDL"
             },
@@ -1110,11 +1147,13 @@
             }
         },
         "eudi_reference_av_mdoc": {
+            "name": "EUDI Reference",
             "type": "api",
-            "base_url": "https://verifier-playground.igrant.io",
+            "base_url": "https://verifier-backend.eudiw.dev",
             "group": "EUDI",
             "credential_type": {
-                "name": "Age Verification as mDoc",
+                "name": "Age verification",
+                "purpose": "age",
                 "format": "mso_mdoc",
                 "doctype": "eu.europa.ec.av.1"
             },
@@ -1152,11 +1191,13 @@
             }
         },
         "findynet_ips": {
+            "name": "Findynet",
             "type": "api",
             "base_url": "https://ips.digicredential.eu",
             "group": "Others",
             "credential_type": {
-                "name": "International Patient Summary as SD-JWT",
+                "name": "Patient summary (IPS)",
+                "purpose": "health",
                 "format": "dc+sd-jwt",
                 "vct": "https://ips.todiste.fi/credentials/v1/PatientSummary.json"
             },
@@ -1173,18 +1214,24 @@
             }
         },
         "lissi_pid_sdjwt": {
+            "name": "Lissi",
             "type": "api",
             "base_url": "https://ux-backend-demo.lissi.io",
             "group": "EUDI",
             "credential_type": {
-                "name": "Lissi demo PID as SD-JWT",
+                "name": "PID",
+                "purpose": "identity",
                 "format": "dc+sd-jwt",
                 "vct": "https://pidissuer.demo.connector.lissi.io/pid"
             },
             "notes": "Lissi's own demo PID: its vct is not one of the listed credential types. It pairs only with the other lissi_pid_sdjwt row, and only in a wallet that accepts a vc+sd-jwt credential for a dc+sd-jwt request: the vct and claims match, the format identifiers do not. The www.lissi.id/demo-bank-verification use case, asking for given_name, family_name, birthdate and four address claims. The backend answers with a link into Lissi's own web wallet (https://wallet.lissi.io/lite?client_id=…&request_uri=…&request_uri_method=post), so rewrite_scheme turns it into an openid4vp:// link with the same query. Its request asks for format dc+sd-jwt, while the issuer row's configuration says vc+sd-jwt. The request is unsigned (alg none) under a redirect_uri: client id, which a strict wallet may refuse.",
             "credentials": {
-                "pension_verification": {
-                    "type": "verification"
+                "credential_verification": {
+                    "type": "verification",
+                    "method": "GET",
+                    "path": "/pid-presentation/pwa-credit-card",
+                    "response_field": "redirectUrl",
+                    "rewrite_scheme": "openid4vp"
                 }
             }
         }
